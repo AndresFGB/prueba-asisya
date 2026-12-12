@@ -17,8 +17,16 @@
 
 ## 4. Configuración y verificación
 
-- [ ] 4.1 Actualizar `.env.example`, `appsettings` y las pruebas de opciones existentes; verificar que un análisis de secretos no reporta hallazgos (pendiente: archivos actualizados, pero el análisis de secretos no se ejecutó)
+- [x] 4.1 Actualizar `.env.example`, `appsettings` y las pruebas de opciones existentes; verificar que un análisis de secretos no reporta hallazgos (constancia: gitleaks v8.30.1 en Docker, sin red, sobre todo el historial: 12 commits escaneados hasta 3f5a6ac, sin hallazgos)
 - [x] 4.2 Correr desde `backend/` `dotnet build`, `dotnet test`, `dotnet format --verify-no-changes` y la revisión de vulnerabilidades, y `openspec validate bloque-03-seguridad`; verificar que todo termina sin errores
+
+## Pendientes (de la verificación del cambio)
+
+- Prueba del escenario "Cadena por User Secrets en desarrollo" (viene del bloque 01).
+- Prueba de contraseña de más de 128 caracteres en el inicio de sesión.
+- Prueba de que sin `Cors:SpaOrigin` no se autoriza ningún origen.
+- Prueba que inserte un nombre de usuario duplicado y compruebe el rechazo.
+- Cubrir en la prueba de registros el error 500: el mensaje de una excepción con un dato sensible queda hoy en el registro (R30NF).
 
 ## Workflow follow-up
 
