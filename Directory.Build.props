@@ -1,0 +1,22 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+  <!--
+    User Secrets de desarrollo (R08NF, diseño D9). Api e Infrastructure comparten el mismo
+    identificador para que la fábrica de diseño de EF Core lea los mismos secretos que la API.
+    Los secretos viven en el perfil del usuario, fuera del repositorio.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Catalog.Api' Or '$(MSBuildProjectName)' == 'Catalog.Infrastructure'">
+    <UserSecretsId>catalog-1d9b6647-d09e-4ede-97d1-5d3c4ca7ec97</UserSecretsId>
+  </PropertyGroup>
+
+</Project>

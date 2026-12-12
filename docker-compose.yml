@@ -1,0 +1,26 @@
+# Bloque 01: solo la base de datos de desarrollo. El bloque 09 agrega migrate, api y web.
+name: catalog
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER en .env (vea .env.example)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env (vea .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-catalog}
+    ports:
+      # Solo en la interfaz local: la base no se expone fuera del equipo.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # La imagen 18 guarda los datos bajo /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata:

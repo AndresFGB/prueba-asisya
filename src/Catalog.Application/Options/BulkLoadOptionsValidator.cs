@@ -1,0 +1,18 @@
+using Microsoft.Extensions.Options;
+
+namespace Catalog.Application.Options;
+
+public class BulkLoadOptionsValidator : IValidateOptions<BulkLoadOptions>
+{
+    public ValidateOptionsResult Validate(string? name, BulkLoadOptions options)
+    {
+        var errors = PositiveValues.Check(
+            BulkLoadOptions.SectionName,
+            (nameof(options.MaxProducts), options.MaxProducts),
+            (nameof(options.BatchSize), options.BatchSize),
+            (nameof(options.MaxErrors), options.MaxErrors))
+            .ToList();
+
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+}

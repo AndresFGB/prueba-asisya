@@ -1,0 +1,5 @@
+# Git normaliza los archivos de texto a LF en el repositorio y los entrega según la plataforma.
+* text=auto
+
+# Los scripts de shell se ejecutan en contenedores Linux y en el CI: siempre LF.
+*.sh text eol=lf

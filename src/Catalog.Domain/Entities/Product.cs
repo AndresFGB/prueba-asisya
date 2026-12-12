@@ -1,0 +1,40 @@
+namespace Catalog.Domain.Entities;
+
+/// <summary>
+/// Artículo del catálogo (ED-01, R01I). Tabla Products del modelo.
+/// </summary>
+/// <remarks>
+/// Solo <see cref="ProductName"/> es obligatorio en la base de datos (S-19). Los campos
+/// numéricos y <see cref="Discontinued"/> son opcionales y no se inicializan aquí: si se
+/// dejan en <c>null</c>, la base de datos aplica su valor por defecto (0 o falso).
+/// </remarks>
+public class Product
+{
+    public int ProductId { get; set; }
+
+    /// <summary>Nombre; obligatorio, hasta 40 caracteres (I3).</summary>
+    public string ProductName { get; set; } = string.Empty;
+
+    /// <summary>Opcional en la base de datos, obligatoria en la API (S-15).</summary>
+    public int? CategoryId { get; set; }
+
+    public Category? Category { get; set; }
+
+    /// <summary>Opcional; en la entrega 1 queda vacío (S-03).</summary>
+    public int? SupplierId { get; set; }
+
+    public Supplier? Supplier { get; set; }
+
+    public string? QuantityPerUnit { get; set; }
+
+    /// <summary>Precio con dos decimales; mayor o igual a 0 cuando tiene valor.</summary>
+    public decimal? UnitPrice { get; set; }
+
+    public short? UnitsInStock { get; set; }
+
+    public short? UnitsOnOrder { get; set; }
+
+    public short? ReorderLevel { get; set; }
+
+    public bool? Discontinued { get; set; }
+}

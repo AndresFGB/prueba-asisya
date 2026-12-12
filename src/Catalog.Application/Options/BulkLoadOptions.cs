@@ -1,0 +1,13 @@
+namespace Catalog.Application.Options;
+
+/// <summary>Generación masiva de productos (R35NF, S-09). Sección <c>BulkLoad</c>.</summary>
+public class BulkLoadOptions
+{
+    public const string SectionName = "BulkLoad";
+
+    public int MaxProducts { get; set; } = 100_000;
+
+    public int BatchSize { get; set; } = 5_000;
+
+    public int MaxErrors { get; set; } = 1_000;
+}

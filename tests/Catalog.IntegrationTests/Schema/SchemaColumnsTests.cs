@@ -1,0 +1,143 @@
+using Catalog.IntegrationTests.Infrastructure;
+using Npgsql;
+
+namespace Catalog.IntegrationTests.Schema;
+
+/// <summary>
+/// Columnas de ED-01, ED-02 y ED-07 tras aplicar la migración (R01I, R02I, R11I; S-19).
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public class SchemaColumnsTests(PostgresFixture fixture)
+{
+    /// <summary>Columna esperada: tipo, longitud o precisión, nulabilidad y valor por defecto.</summary>
+    public sealed record ExpectedColumn(
+        string Name,
+        string DataType,
+        int? MaxLength = null,
+        bool Nullable = true,
+        string? Default = null,
+        int? Precision = null,
+        int? Scale = null,
+        bool IsIdentity = false);
+
+    private static readonly Dictionary<string, ExpectedColumn[]> Expected = new()
+    {
+        ["Products"] =
+        [
+            new("ProductId", "integer", Nullable: false, IsIdentity: true),
+            new("ProductName", "character varying", 40, Nullable: false),
+            new("CategoryId", "integer"),
+            new("SupplierId", "integer"),
+            new("QuantityPerUnit", "character varying", 20),
+            new("UnitPrice", "numeric", Default: "0.0", Precision: 10, Scale: 2),
+            new("UnitsInStock", "smallint", Default: "0"),
+            new("UnitsOnOrder", "smallint", Default: "0"),
+            new("ReorderLevel", "smallint", Default: "0"),
+            new("Discontinued", "boolean", Default: "false"),
+        ],
+        ["Categories"] =
+        [
+            new("CategoryId", "integer", Nullable: false, IsIdentity: true),
+            new("CategoryName", "character varying", 15, Nullable: false),
+            new("Description", "text"),
+            new("Picture", "character varying", 500),
+        ],
+        ["Suppliers"] =
+        [
+            new("SupplierId", "integer", Nullable: false, IsIdentity: true),
+            new("CompanyName", "character varying", 40, Nullable: false),
+            new("ContactName", "character varying", 30),
+            new("ContactTitle", "character varying", 30),
+            new("Address", "character varying", 60),
+            new("City", "character varying", 15),
+            new("Region", "character varying", 15),
+            new("PostalCode", "character varying", 10),
+            new("Country", "character varying", 15),
+            new("Phone", "character varying", 24),
+            new("Fax", "character varying", 24),
+            new("HomePage", "text"),
+        ],
+    };
+
+    public static TheoryData<string> Tables => new(Expected.Keys);
+
+    public static TheoryData<string, string> Columns
+    {
+        get
+        {
+            var data = new TheoryData<string, string>();
+            foreach (var (table, columns) in Expected)
+            {
+                foreach (var column in columns)
+                {
+                    data.Add(table, column.Name);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Tables))]
+    public async Task Table_has_exactly_the_model_columns(string table)
+    {
+        var actual = await ReadColumnsAsync(table);
+
+        Assert.Equal(
+            Expected[table].Select(column => column.Name).Order(),
+            actual.Keys.Order());
+    }
+
+    [Theory]
+    [MemberData(nameof(Columns))]
+    public async Task Column_matches_the_model(string table, string columnName)
+    {
+        var expected = Expected[table].Single(column => column.Name == columnName);
+        var actual = (await ReadColumnsAsync(table))[columnName];
+
+        Assert.Equal(expected.DataType, actual.DataType);
+        Assert.Equal(expected.MaxLength, actual.MaxLength);
+        Assert.Equal(expected.Nullable, actual.Nullable);
+        if (expected.Precision is not null)
+        {
+            Assert.Equal(expected.Precision, actual.Precision);
+            Assert.Equal(expected.Scale, actual.Scale);
+        }
+
+        Assert.Equal(expected.IsIdentity, actual.IsIdentity);
+        Assert.Equal(expected.Default, actual.Default);
+    }
+
+    private async Task<Dictionary<string, ExpectedColumn>> ReadColumnsAsync(string table)
+    {
+        const string sql = """
+            SELECT column_name, data_type, character_maximum_length, is_nullable = 'YES',
+                   column_default, numeric_precision, numeric_scale, is_identity = 'YES'
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = @table
+            """;
+
+        await using var connection = await fixture.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("table", table);
+
+        var columns = new Dictionary<string, ExpectedColumn>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var name = reader.GetString(0);
+            columns[name] = new ExpectedColumn(
+                name,
+                reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                reader.GetBoolean(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                reader.GetBoolean(7));
+        }
+
+        return columns;
+    }
+}
