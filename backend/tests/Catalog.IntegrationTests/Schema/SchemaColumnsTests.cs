@@ -4,7 +4,7 @@ using Npgsql;
 namespace Catalog.IntegrationTests.Schema;
 
 /// <summary>
-/// Columnas de ED-01, ED-02 y ED-07 tras aplicar la migración (R01I, R02I, R11I; S-19).
+/// Columnas de ED-01, ED-02, ED-03 y ED-07 tras las migraciones (R01I, R02I, R06I, R11I; S-19).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class SchemaColumnsTests(PostgresFixture fixture)
@@ -56,6 +56,12 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("Phone", "character varying", 24),
             new("Fax", "character varying", 24),
             new("HomePage", "text"),
+        ],
+        ["Users"] =
+        [
+            new("UserId", "integer", Nullable: false, IsIdentity: true),
+            new("UserName", "character varying", 50, Nullable: false),
+            new("PasswordHash", "text", Nullable: false),
         ],
     };
 

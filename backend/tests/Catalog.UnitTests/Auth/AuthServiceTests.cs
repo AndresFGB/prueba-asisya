@@ -1,0 +1,57 @@
+using Catalog.Application.Auth;
+using Catalog.Domain.Entities;
+using Moq;
+
+namespace Catalog.UnitTests.Auth;
+
+public class AuthServiceTests
+{
+    private readonly Mock<IUserRepository> _users = new();
+    private readonly Mock<IPasswordHasher> _hasher = new();
+    private readonly Mock<ITokenIssuer> _tokens = new();
+    private readonly User _admin = new() { UserId = 1, UserName = "admin", PasswordHash = "hash" };
+
+    private AuthService CreateService() => new(_users.Object, _hasher.Object, _tokens.Object);
+
+    private static LoginRequest Request(string userName = "admin") => new() { UserName = userName, Password = "clave" };
+
+    [Fact]
+    public async Task Valid_credentials_return_the_issued_token()
+    {
+        var expiresAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        _users.Setup(u => u.FindByUserNameAsync("admin", It.IsAny<CancellationToken>())).ReturnsAsync(_admin);
+        _hasher.Setup(h => h.Verify("hash", "clave")).Returns(true);
+        _tokens.Setup(t => t.Issue(_admin)).Returns(new AccessToken("token", expiresAt));
+
+        var response = await CreateService().LoginAsync(Request(), CancellationToken.None);
+
+        Assert.NotNull(response);
+        Assert.Equal("token", response.AccessToken);
+        Assert.Equal("Bearer", response.TokenType);
+        Assert.Equal(expiresAt, response.ExpiresAt);
+    }
+
+    [Fact]
+    public async Task Wrong_password_returns_nothing_and_issues_no_token()
+    {
+        _users.Setup(u => u.FindByUserNameAsync("admin", It.IsAny<CancellationToken>())).ReturnsAsync(_admin);
+        _hasher.Setup(h => h.Verify("hash", "clave")).Returns(false);
+
+        var response = await CreateService().LoginAsync(Request(), CancellationToken.None);
+
+        Assert.Null(response);
+        _tokens.Verify(t => t.Issue(It.IsAny<User>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Unknown_user_still_verifies_a_decoy_hash()
+    {
+        _hasher.Setup(h => h.Hash(string.Empty)).Returns("senuelo");
+
+        var response = await CreateService().LoginAsync(Request("otro"), CancellationToken.None);
+
+        Assert.Null(response);
+        _hasher.Verify(h => h.Verify("senuelo", "clave"), Times.Once);
+        _tokens.Verify(t => t.Issue(It.IsAny<User>()), Times.Never);
+    }
+}

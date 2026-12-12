@@ -16,6 +16,7 @@ public class SchemaIndexesTests(PostgresFixture fixture)
         ("Products", "UnitPrice", false),
         ("Suppliers", "CompanyName", false),
         ("Suppliers", "PostalCode", false),
+        ("Users", "UserName", true),
     ];
 
     [Fact]
@@ -30,7 +31,7 @@ public class SchemaIndexesTests(PostgresFixture fixture)
             JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ix.indkey[0]
             WHERE n.nspname = 'public'
               AND NOT ix.indisprimary
-              AND t.relname IN ('Products', 'Categories', 'Suppliers')
+              AND t.relname IN ('Products', 'Categories', 'Suppliers', 'Users')
             """;
 
         await using var connection = await fixture.OpenConnectionAsync();

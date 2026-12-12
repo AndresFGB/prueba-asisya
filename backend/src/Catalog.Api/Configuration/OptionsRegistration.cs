@@ -16,6 +16,9 @@ public static class OptionsRegistration
         services.AddValidatedOptions<JwtOptions, JwtOptionsValidator>(JwtOptions.SectionName);
         services.AddValidatedOptions<CacheOptions, CacheOptionsValidator>(CacheOptions.SectionName);
 
+        services.AddValidatedOptions<AdminOptions, AdminOptionsValidator>(AdminOptions.SectionName);
+        services.AddValidatedOptions<SpaCorsOptions, SpaCorsOptionsValidator>(SpaCorsOptions.SectionName);
+
         return services;
     }
 

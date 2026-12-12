@@ -39,14 +39,32 @@ public sealed class PostgresFixture : IAsyncLifetime
         await context.Database.MigrateAsync();
     }
 
-    public CatalogDbContext CreateDbContext() =>
-        new(new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(ConnectionString).Options);
+    public CatalogDbContext CreateDbContext() => CreateDbContext(ConnectionString);
+
+    public static CatalogDbContext CreateDbContext(string connectionString) =>
+        new(new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(connectionString).Options);
 
     public async Task<NpgsqlConnection> OpenConnectionAsync()
     {
         var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         return connection;
+    }
+
+    /// <summary>Crea una base vacía y migrada, para pruebas que necesitan estado propio.</summary>
+    public async Task<string> CreateDatabaseAsync()
+    {
+        var name = $"api_{Guid.NewGuid():N}";
+        await using (var connection = await OpenConnectionAsync())
+        await using (var command = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", connection))
+        {
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var connectionString = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name }.ConnectionString;
+        await using var context = CreateDbContext(connectionString);
+        await context.Database.MigrateAsync();
+        return connectionString;
     }
 
     public async Task DisposeAsync()

@@ -1,7 +1,11 @@
+using Catalog.Api.Authentication;
 using Catalog.Application.Options;
+using Catalog.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Catalog.IntegrationTests.Configuration;
@@ -19,7 +23,7 @@ public class OptionsBindingTests
     public void Defaults_come_from_appsettings()
     {
         using var scope = new EnvironmentScope(("ConnectionStrings__Catalog", DummyConnectionString));
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = CreateFactory();
 
         var pagination = factory.Services.GetRequiredService<IOptions<PaginationOptions>>().Value;
         var bulkLoad = factory.Services.GetRequiredService<IOptions<BulkLoadOptions>>().Value;
@@ -37,7 +41,7 @@ public class OptionsBindingTests
         using var scope = new EnvironmentScope(
             ("ConnectionStrings__Catalog", DummyConnectionString),
             ("Pagination__MaxPageSize", "50"));
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = CreateFactory();
 
         var pagination = factory.Services.GetRequiredService<IOptions<PaginationOptions>>().Value;
 
@@ -50,7 +54,7 @@ public class OptionsBindingTests
         using var scope = new EnvironmentScope(
             ("ConnectionStrings__Catalog", DummyConnectionString),
             ("BulkLoad__BatchSize", "0"));
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = CreateFactory();
 
         var exception = Assert.ThrowsAny<Exception>(() => factory.Services);
 
@@ -66,13 +70,37 @@ public class OptionsBindingTests
     public void Missing_connection_string_prevents_startup_naming_the_variable()
     {
         using var scope = new EnvironmentScope(("ConnectionStrings__Catalog", null));
-        using var factory = new WebApplicationFactory<Program>()
+        using var factory = CreateFactory()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
 
         var exception = Assert.ThrowsAny<Exception>(() => factory.Services);
 
         Assert.Contains("ConnectionStrings__Catalog", AllMessages(exception), StringComparison.Ordinal);
     }
+
+    /// <summary>R08NF: sin la clave de firma el host no arranca y el mensaje nombra el parámetro.</summary>
+    [Fact]
+    public void Missing_signing_key_prevents_startup_naming_the_parameter()
+    {
+        using var scope = new EnvironmentScope(
+            ("ConnectionStrings__Catalog", DummyConnectionString),
+            ("Jwt__SigningKey", null));
+        using var factory = CreateFactory()
+            .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+
+        var exception = Assert.ThrowsAny<Exception>(() => factory.Services);
+
+        Assert.Contains("Jwt:SigningKey", AllMessages(exception), StringComparison.Ordinal);
+    }
+
+    /// <summary>Sin la siembra del administrador, que es lo único que se conecta al arrancar.</summary>
+    private static WebApplicationFactory<Program> CreateFactory() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var seeding = services.Single(descriptor => descriptor.ImplementationType == typeof(AdminSeedingService)
+                && descriptor.ServiceType == typeof(IHostedService));
+            services.Remove(seeding);
+        }));
 
     private static string AllMessages(Exception exception)
     {
@@ -94,8 +122,20 @@ public class OptionsBindingTests
     {
         private readonly Dictionary<string, string?> _previous = [];
 
-        public EnvironmentScope(params (string Name, string? Value)[] variables)
+        public EnvironmentScope(params (string Name, string? Value)[] overrides)
         {
+            // Secretos ficticios y aleatorios que el arranque exige; cada prueba puede sustituirlos.
+            var variables = new Dictionary<string, string?>
+            {
+                ["Jwt__SigningKey"] = TestSecrets.NewSecret(),
+                ["Admin__UserName"] = "admin",
+                ["Admin__Password"] = TestSecrets.NewSecret(),
+            };
+            foreach (var (name, value) in overrides)
+            {
+                variables[name] = value;
+            }
+
             foreach (var (name, value) in variables)
             {
                 _previous[name] = Environment.GetEnvironmentVariable(name);

@@ -1,3 +1,4 @@
+using Catalog.Application.Auth;
 using Catalog.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +16,8 @@ public static class DependencyInjection
         var connectionString = ConnectionStrings.GetCatalog(configuration);
 
         services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(connectionString));
+
+        services.AddScoped<IUserRepository, UserRepository>();
 
         return services;
     }

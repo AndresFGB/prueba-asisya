@@ -11,7 +11,7 @@ public class OptionsValidatorTests
     {
         Assert.True(new PaginationOptionsValidator().Validate(null, new PaginationOptions()).Succeeded);
         Assert.True(new BulkLoadOptionsValidator().Validate(null, new BulkLoadOptions()).Succeeded);
-        Assert.True(new JwtOptionsValidator().Validate(null, new JwtOptions()).Succeeded);
+        Assert.True(new JwtOptionsValidator().Validate(null, new JwtOptions { SigningKey = new string('k', 32) }).Succeeded);
         Assert.True(new CacheOptionsValidator().Validate(null, new CacheOptions()).Succeeded);
     }
 
