@@ -94,9 +94,9 @@ El esquema SHALL tener un índice sobre el nombre del producto, uno sobre su cat
 - **THEN** existe exactamente un índice por cada columna listada y ninguno duplicado
 
 ### Requirement: Esquema versionado
-El esquema SHALL crearse a partir de una migración guardada en el repositorio y aplicable a una base PostgreSQL vacía.
+El esquema SHALL crearse a partir de las migraciones guardadas en el repositorio y aplicables a una base PostgreSQL vacía.
 
 #### Scenario: Base vacía
 - **GIVEN** una base de datos PostgreSQL vacía
-- **WHEN** se aplica la migración del repositorio
-- **THEN** se crean las tres tablas con sus restricciones e índices sin errores
+- **WHEN** se aplican las migraciones del repositorio
+- **THEN** se crean las tres tablas del catálogo y la de usuarios, con sus restricciones e índices sin errores
