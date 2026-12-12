@@ -63,7 +63,7 @@ Base: `/api`. **Público** = sin token; **Token** = exige JWT.
 ### R08NF — Secretos fuera del repositorio
 
 - **Tipo:** No funcional · **Prioridad:** Alta
-- **Descripción:** La clave de firma del JWT, las credenciales y las cadenas de conexión deben leerse de variables de entorno y no guardarse en el repositorio.
+- **Descripción:** La clave de firma del JWT, las credenciales y las cadenas de conexión deben leerse de variables de entorno (en desarrollo, también de User Secrets, que quedan fuera del repositorio) y no guardarse en el repositorio.
 - **Razón:** El repositorio será público (§8). Base: CWE-798, uso de credenciales embebidas [14]. ISO/IEC 25010: Seguridad (confidencialidad).
 - **Criterio de aceptación:** Un análisis de secretos sobre el repositorio no reporta hallazgos y los archivos de ejemplo usan valores ficticios.
 

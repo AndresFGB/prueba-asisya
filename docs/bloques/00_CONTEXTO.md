@@ -30,7 +30,7 @@ API REST de productos y categorías sobre el modelo Northwind (`Products` y `Cat
 - El mapeo entidad ↔ DTO es **explícito, escrito a mano** (métodos de extensión o clases de mapeo). Sin AutoMapper.
 - Las entidades del Dominio no llevan atributos de EF Core: la configuración va con Fluent API en Infrastructure.
 - Los errores se devuelven como **Problem Details** (`application/problem+json`). Nunca un 500 por una entrada inválida.
-- Los valores configurables se leen de `appsettings` y variables de entorno (patrón Options). Los secretos **solo** por variables de entorno.
+- Los valores configurables se leen de `appsettings` y variables de entorno (patrón Options). Los secretos **solo** por variables de entorno (en desarrollo, también User Secrets, que quedan fuera del repositorio; R08NF).
 - La API vive bajo el prefijo `/api` (`UsePathBase`) y lee las cabeceras reenviadas de Nginx (`UseForwardedHeaders`).
 
 ## Configuración (valores por defecto, todos configurables)

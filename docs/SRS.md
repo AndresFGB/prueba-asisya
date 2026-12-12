@@ -16,7 +16,7 @@
 | 0.2 | 11/12/2026 | Revisión de cobertura contra el enunciado (Anexo B) y origen de cada requisito (Anexo A). Se agregan: auditoría (quién, qué, cuándo, dónde y por qué); carga masiva por lotes con seguimiento, cancelación, reintento, reversión y recuperación ante caídas; importación CSV y exportación; ordenamiento; CRUD de categorías; concurrencia optimista; robustez, caché, CORS y límite de tasa; ejecución local; rutas descriptivas con alias; pantallas de la SPA para todas las funciones. Se corrigen R04F, R01NF, R02NF y R03NF, y las metas sin base pasan a supuestos explícitos. |
 | 0.3 | 12/12/2026 | Se separa el alcance en entrega 1 (lo que exige el enunciado y extras de bajo costo) y fase 2 (flujo de ventas con todas las tablas del modelo, auditoría y control de cargas). La generación masiva de la entrega 1 pasa a ser síncrona. Se dividen las pruebas unitarias (R12NF, Alta) y la cobertura (R41NF, Media). Se agregan supuestos sobre CategoryID, índices del modelo, entregas y generación síncrona, y filas faltantes en la cobertura del enunciado. |
 | 0.4 | 12/12/2026 | Se especifica el flujo de ventas de la fase 2 con todas las tablas del modelo (proveedores, clientes, empleados, transportadoras, órdenes y detalle): historias HU-14 a HU-20, requisitos R54F a R77F, R42NF a R44NF y R11I a R18I, modelo de dominio completo y diagramas de casos de uso de ventas y de estados de la orden. Se aclara el nivel de privilegios del cliente. Se agregan R45NF (aislamiento de registros fallidos dentro de un lote) y R46NF (trazabilidad de las interrupciones). La entrega 1 respeta el modelo completo de Products: crea la columna SupplierID y la tabla Suppliers (R11I, R17I); se corrige S-03. |
-| 0.5 | 12/12/2026 | El esquema conserva todas las columnas y la nulabilidad del modelo (S-19); las reglas más estrictas pasan a la API (S-15, S-23, R03I) y se completan proveedores, clientes, empleados y órdenes. La generación masiva de la entrega 1 es asíncrona en su versión básica (S-18, R05F, R06F, R09I, R26NF, R28F, R78F). Se precisan la imagen de las categorías (S-04, R02F), los nombres generados (R05I), los índices repetidos del modelo (S-16) y el tipo de CustomerID (S-22). El negocio es un proveedor de tecnología para empresas: se eliminan S-25 y R18I. La pantalla para crear y listar categorías pasa a la entrega 1 (R45F); editarlas y eliminarlas desde la SPA es R79F. S-17 se reformula como ciclo incremental. Producto y Categoría siguen las longitudes y la nulabilidad del modelo (ED-01, ED-02, R01I, R02I), y BulkLoadId pasa a la entrega 1 para contar los productos de cada carga. |
+| 0.5 | 12/12/2026 | El esquema conserva todas las columnas y la nulabilidad del modelo (S-19); las reglas más estrictas pasan a la API (S-15, S-23, R03I) y se completan proveedores, clientes, empleados y órdenes. La generación masiva de la entrega 1 es asíncrona en su versión básica (S-18, R05F, R06F, R09I, R26NF, R28F, R78F). Se precisan la imagen de las categorías (S-04, R02F), los nombres generados (R05I), los índices repetidos del modelo (S-16) y el tipo de CustomerID (S-22). El negocio es un proveedor de tecnología para empresas: se eliminan S-25 y R18I. La pantalla para crear y listar categorías pasa a la entrega 1 (R45F); editarlas y eliminarlas desde la SPA es R79F. S-17 se reformula como ciclo incremental. Producto y Categoría siguen las longitudes y la nulabilidad del modelo (ED-01, ED-02, R01I, R02I), y BulkLoadId pasa a la entrega 1 para contar los productos de cada carga. Se corrige la nulabilidad de ED-01: UnitPrice, UnitsInStock, UnitsOnOrder, ReorderLevel y Discontinued son opcionales en la base de datos, como en el modelo (solo ProductName está en negrita), con 0 o falso por defecto; se ajustan el criterio de R01I, la descripción de R04F (solo nombre y categoría obligatorios) y S-19. R08NF admite User Secrets en desarrollo, además de las variables de entorno. |
 
 ## 1. Introducción
 
@@ -149,11 +149,11 @@ classDiagram
       string ProductName
       int? CategoryId
       string? QuantityPerUnit
-      decimal UnitPrice
-      short UnitsInStock
-      short UnitsOnOrder
-      short ReorderLevel
-      bool Discontinued
+      decimal? UnitPrice
+      short? UnitsInStock
+      short? UnitsOnOrder
+      short? ReorderLevel
+      bool? Discontinued
       int? SupplierId
       int? BulkLoadId
     }
@@ -234,11 +234,11 @@ Artículo del catálogo que se expone a clientes y procesos internos. Existe par
 | ProductName | string | Nombre del producto; obligatorio, hasta 40 caracteres (índice I3 del modelo). |
 | CategoryId | int? | Categoría a la que pertenece; opcional en la base de datos, como en el modelo, y obligatoria en la API (S-15). |
 | QuantityPerUnit | string? | Presentación del producto; opcional, hasta 20 caracteres. |
-| UnitPrice | decimal | Precio unitario con dos decimales; mayor o igual a 0. |
-| UnitsInStock | short | Unidades disponibles; mayor o igual a 0. |
-| UnitsOnOrder | short | Unidades solicitadas al proveedor; mayor o igual a 0. |
-| ReorderLevel | short | Existencia mínima para reordenar; mayor o igual a 0. |
-| Discontinued | bool | Indica si el producto ya no se vende; por defecto falso. |
+| UnitPrice | decimal? | Precio unitario con dos decimales; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| UnitsInStock | short? | Unidades disponibles; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| UnitsOnOrder | short? | Unidades solicitadas al proveedor; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| ReorderLevel | short? | Existencia mínima para reordenar; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| Discontinued | bool? | Indica si el producto ya no se vende; opcional, como en el modelo, con falso por defecto. |
 | SupplierId | int? | Proveedor del producto; opcional, como en el modelo. En la entrega 1 la columna existe y queda vacía; la API la asigna en la fase 2. |
 | BulkLoadId | int? | Carga masiva que lo creó; vacío si se creó individualmente. Permite contar los productos de cada carga. |
 | CreatedBy | int | Usuario que lo creó (fase 2). |
@@ -511,7 +511,7 @@ stateDiagram-v2
 | S-16 | Los índices y restricciones salen del modelo del enunciado: ProductName (I3) y CategoryID indexados, CategoryName único (U1) y campos en negrita obligatorios. Donde el modelo repite índices sobre la misma columna (I1 e I2 en CategoryID; I4 e I5 en SupplierID), se crea uno solo. | El diagrama del enunciado los indica con su leyenda (PK, FK, U, I y negrita). Un índice repetido no acelera las consultas y sí hace más lenta cada inserción. | Se ajustan según la medición de R39NF. |
 | S-17 | El producto se construye por incrementos: la entrega 1 cubre todo lo que exige el enunciado (prioridad Alta) y extras de bajo costo; la fase 2 cubre el resto, ordenado por prioridad. | Ciclo de vida incremental (ISO/IEC/IEEE 12207): primero lo exigido, completo y probado, antes que todo el alcance a medias. | Se reordena el alcance de cada entrega según la prioridad de los requisitos. |
 | S-18 | En la entrega 1 la generación masiva es asíncrona en su versión básica: la solicitud registra la carga y responde de inmediato; un proceso de fondo en cada réplica toma las cargas pendientes de la tabla de cargas, que funciona como cola. Cancelar, reintentar, deshacer y retomar una carga tras una caída son de la fase 2: si la API se detiene durante una carga, los lotes confirmados se conservan y la carga queda En proceso. | Responder de inmediato no depende del volumen: una carga de un millón de registros superaría el tiempo de espera del proxy (60 s por defecto en Nginx) si el cliente esperara la respuesta. Retomar tras una caída exige arrendamiento y semilla, que son de la fase 2. | Se adelanta la recuperación tras una caída (R24NF). |
-| S-19 | El esquema conserva todas las tablas y columnas del modelo del enunciado, y su nulabilidad: solo lo que está en negrita es obligatorio en la base de datos. Las reglas más estrictas se aplican en la API y se documentan como supuestos (S-15, S-23). Solo se agregan columnas que una función exige (S-24, auditoría y cargas). Los tipos y longitudes, que el modelo no define, toman como referencia el Northwind original con su equivalente en PostgreSQL y .NET (money como decimal con dos decimales, smallint como short), salvo CustomerID (S-22) y las imágenes, que se guardan como URL (S-04). | El modelo es parte del enunciado. Separar el esquema de las reglas permite cambiar una regla sin migrar la base de datos. | Se ajusta el esquema con una migración. |
+| S-19 | El esquema conserva todas las tablas y columnas del modelo del enunciado, y su nulabilidad: solo lo que está en negrita es obligatorio en la base de datos (en Products, solo ProductName; las demás columnas son opcionales, con 0 o falso por defecto). Las reglas más estrictas se aplican en la API y se documentan como supuestos (S-15, S-23). Solo se agregan columnas que una función exige (S-24, auditoría y cargas). Los tipos y longitudes, que el modelo no define, toman como referencia el Northwind original con su equivalente en PostgreSQL y .NET (money como decimal con dos decimales, smallint como short), salvo CustomerID (S-22) y las imágenes, que se guardan como URL (S-04). | El modelo es parte del enunciado. Separar el esquema de las reglas permite cambiar una regla sin migrar la base de datos. | Se ajusta el esquema con una migración. |
 | S-20 | Empleados y transportadoras son datos sembrados, sin pantallas de gestión. | Se necesitan para registrar órdenes, pero gestionarlos no aporta al flujo de ventas. | Se agrega su CRUD. |
 | S-21 | Con una sola cuenta, el vendedor de la orden se elige en el formulario; la auditoría registra la cuenta que la creó. | Hay un único administrador (S-02). | Con gestión de usuarios, cada vendedor inicia sesión con su propia cuenta. |
 | S-22 | CustomerID es un entero generado por la base de datos, no el código de 5 letras del Northwind original (por ejemplo, ALFKI). | El modelo del enunciado no define tipos. Una llave generada no obliga a inventar un código único al crear el cliente, no cambia si cambia el nombre de la empresa y es consistente con las demás llaves. | Se cambia a código de 5 caracteres, validando que sea único (409 si se repite). |
@@ -601,8 +601,8 @@ stateDiagram-v2
 #### R04F — Crear un producto
 
 - **Tipo:** Funcional · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** API
-- **Origen:** Derivado de R19F · **Objetivo(s):** OBJ-02 · **Historias:** HU-03 · **Versión:** 0.2 (11/12/2026)
-- **Descripción:** El sistema debe permitir crear un producto individual, con sus datos y una categoría existente, mediante `POST /products`.
+- **Origen:** Derivado de R19F · **Objetivo(s):** OBJ-02 · **Historias:** HU-03 · **Versión:** 0.5 (12/12/2026)
+- **Descripción:** El sistema debe permitir crear un producto individual, con sus datos y una categoría existente, mediante `POST /products`. Solo el nombre y la categoría son obligatorios; los valores numéricos que se omitan toman 0 y el indicador de descontinuado, falso.
 - **Razón:** El enunciado pide formularios para crear productos en la SPA (R19F) pero no define su endpoint; el `POST /Product` del enunciado se reserva para la generación masiva (R05F).
 - **Criterio de aceptación:** Datos válidos responden 201 con el producto creado; datos inválidos (por ejemplo precio negativo o categoría inexistente) responden 400 con el detalle del error.
 
@@ -1267,8 +1267,8 @@ stateDiagram-v2
 #### R08NF — Secretos fuera del repositorio
 
 - **Tipo:** No funcional · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** Seguridad
-- **Origen:** Decisión del equipo · **Objetivo(s):** OBJ-04 · **Historias:** Transversal · **Versión:** 0.2 (11/12/2026)
-- **Descripción:** La clave de firma del JWT, las credenciales y las cadenas de conexión deben leerse de variables de entorno y no guardarse en el repositorio.
+- **Origen:** Decisión del equipo · **Objetivo(s):** OBJ-04 · **Historias:** Transversal · **Versión:** 0.5 (12/12/2026)
+- **Descripción:** La clave de firma del JWT, las credenciales y las cadenas de conexión deben leerse de variables de entorno (en desarrollo, también de User Secrets, que quedan fuera del repositorio) y no guardarse en el repositorio.
 - **Razón:** El repositorio será público (§8). Base: CWE-798, uso de credenciales embebidas [14]. ISO/IEC 25010: Seguridad (confidencialidad).
 - **Criterio de aceptación:** Un análisis de secretos sobre el repositorio no reporta hallazgos y los archivos de ejemplo usan valores ficticios.
 
@@ -1581,10 +1581,10 @@ stateDiagram-v2
 #### R01I — Datos del producto
 
 - **Tipo:** Información · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** Dominio
-- **Origen:** Enunciado (modelo de datos) · **Objetivo(s):** OBJ-02 · **Historias:** HU-03 · **Versión:** 0.4 (12/12/2026)
+- **Origen:** Enunciado (modelo de datos) · **Objetivo(s):** OBJ-02 · **Historias:** HU-03 · **Versión:** 0.5 (12/12/2026)
 - **Descripción:** El sistema debe almacenar de cada producto: identificador, nombre, categoría, cantidad por unidad, precio unitario, unidades en existencia, unidades en pedido, nivel de reorden, indicador de descontinuado, proveedor (opcional) y la carga masiva que lo creó (opcional) (atributos y tipos en la Tabla ED-01).
 - **Razón:** Modelo de datos del enunciado (tabla Products de Northwind) con todos sus atributos. SupplierID es una llave foránea opcional (no está en negrita en el modelo); la entrega 1 crea la columna y la deja vacía (S-03). ProductName y CategoryID están indexados en el modelo (I3, I1, I2) (supuesto S-16).
-- **Criterio de aceptación:** El esquema de la base de datos contiene las columnas y restricciones del elemento ED-01: nombre obligatorio de hasta 40 caracteres, y precio, existencias, pedido y reorden mayores o iguales a 0.
+- **Criterio de aceptación:** El esquema de la base de datos contiene las columnas y restricciones del elemento ED-01: nombre obligatorio de hasta 40 caracteres; precio, existencias, pedido, reorden y descontinuado opcionales, como en el modelo, con 0 o falso por defecto, y los valores numéricos mayores o iguales a 0 cuando existen.
 
 #### R02I — Datos de la categoría
 

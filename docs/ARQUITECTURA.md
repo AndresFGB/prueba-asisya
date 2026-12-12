@@ -119,11 +119,11 @@ erDiagram
         int CategoryId FK "opcional en la columna"
         int SupplierId FK "opcional"
         string QuantityPerUnit
-        decimal UnitPrice
-        short UnitsInStock
-        short UnitsOnOrder
-        short ReorderLevel
-        bool Discontinued
+        decimal UnitPrice "opcional, 0 por defecto"
+        short UnitsInStock "opcional, 0 por defecto"
+        short UnitsOnOrder "opcional, 0 por defecto"
+        short ReorderLevel "opcional, 0 por defecto"
+        bool Discontinued "opcional, falso por defecto"
         int BulkLoadId FK "opcional"
     }
     SUPPLIERS {
@@ -242,7 +242,7 @@ Reglas de la vista:
 
 - Protección por defecto: una política exige token en todo endpoint y solo los públicos se marcan como anónimos, de modo que un endpoint nuevo nace protegido (R05NF).
 - Un único administrador sembrado; contraseña guardada como hash con sal (R09NF). No hay gestión de usuarios ni roles (S-02).
-- Clave de firma, credenciales y cadena de conexión solo por variables de entorno; el repositorio lleva un `.env.example` sin valores reales (R08NF).
+- Clave de firma, credenciales y cadena de conexión solo por variables de entorno (en desarrollo, también User Secrets, fuera del repositorio); el repositorio lleva un `.env.example` sin valores reales (R08NF).
 - La protección de pantallas en la SPA es de experiencia de usuario; la seguridad real se aplica en la API.
 - SPA y API comparten origen detrás de Nginx, por lo que CORS queda restringido al origen de la SPA (R37NF). La base de datos no publica su puerto fuera del equipo.
 - Consultas siempre parametrizadas y orden solo por una lista de campos permitidos (R06NF). Los registros no contienen contraseñas, tokens ni cadenas de conexión (R30NF).

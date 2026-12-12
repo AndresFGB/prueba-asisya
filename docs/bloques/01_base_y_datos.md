@@ -33,11 +33,11 @@ Artículo del catálogo que se expone a clientes y procesos internos. Existe par
 | ProductName | string | Nombre del producto; obligatorio, hasta 40 caracteres (índice I3 del modelo). |
 | CategoryId | int? | Categoría a la que pertenece; opcional en la base de datos, como en el modelo, y obligatoria en la API (S-15). |
 | QuantityPerUnit | string? | Presentación del producto; opcional, hasta 20 caracteres. |
-| UnitPrice | decimal | Precio unitario con dos decimales; mayor o igual a 0. |
-| UnitsInStock | short | Unidades disponibles; mayor o igual a 0. |
-| UnitsOnOrder | short | Unidades solicitadas al proveedor; mayor o igual a 0. |
-| ReorderLevel | short | Existencia mínima para reordenar; mayor o igual a 0. |
-| Discontinued | bool | Indica si el producto ya no se vende; por defecto falso. |
+| UnitPrice | decimal? | Precio unitario con dos decimales; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| UnitsInStock | short? | Unidades disponibles; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| UnitsOnOrder | short? | Unidades solicitadas al proveedor; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| ReorderLevel | short? | Existencia mínima para reordenar; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| Discontinued | bool? | Indica si el producto ya no se vende; opcional, como en el modelo, con falso por defecto. |
 | SupplierId | int? | Proveedor del producto; opcional, como en el modelo. En la entrega 1 la columna existe y queda vacía; la API la asigna en la fase 2. |
 
 ### ED-02 — Categoría
@@ -105,7 +105,7 @@ Empresa que surte productos a la tienda. Existe para saber quién provee cada pr
 - **Tipo:** Información · **Prioridad:** Alta
 - **Descripción:** El sistema debe almacenar de cada producto: identificador, nombre, categoría, cantidad por unidad, precio unitario, unidades en existencia, unidades en pedido, nivel de reorden, indicador de descontinuado, proveedor (opcional) y la carga masiva que lo creó (opcional) (atributos y tipos en la Tabla ED-01).
 - **Razón:** Modelo de datos del enunciado (tabla Products de Northwind) con todos sus atributos. SupplierID es una llave foránea opcional (no está en negrita en el modelo); la entrega 1 crea la columna y la deja vacía (S-03). ProductName y CategoryID están indexados en el modelo (I3, I1, I2) (supuesto S-16).
-- **Criterio de aceptación:** El esquema de la base de datos contiene las columnas y restricciones del elemento ED-01: nombre obligatorio de hasta 40 caracteres, y precio, existencias, pedido y reorden mayores o iguales a 0.
+- **Criterio de aceptación:** El esquema de la base de datos contiene las columnas y restricciones del elemento ED-01: nombre obligatorio de hasta 40 caracteres; precio, existencias, pedido, reorden y descontinuado opcionales, como en el modelo, con 0 o falso por defecto, y los valores numéricos mayores o iguales a 0 cuando existen.
 
 ### R02I — Datos de la categoría
 
@@ -143,7 +143,7 @@ Empresa que surte productos a la tienda. Existe para saber quién provee cada pr
 - **S-14:** Todo se ejecuta en un equipo local; solo GitHub está fuera de él.
 - **S-15:** CategoryID es obligatorio en la API al crear o editar un producto; en la base de datos la columna es opcional, como en el modelo.
 - **S-16:** Los índices y restricciones salen del modelo del enunciado: ProductName (I3) y CategoryID indexados, CategoryName único (U1) y campos en negrita obligatorios. Donde el modelo repite índices sobre la misma columna (I1 e I2 en CategoryID; I4 e I5 en SupplierID), se crea uno solo.
-- **S-19:** El esquema conserva todas las tablas y columnas del modelo del enunciado, y su nulabilidad: solo lo que está en negrita es obligatorio en la base de datos. Las reglas más estrictas se aplican en la API y se documentan como supuestos (S-15, S-23). Solo se agregan columnas que una función exige (S-24, auditoría y cargas). Los tipos y longitudes, que el modelo no define, toman como referencia el Northwind original con su equivalente en PostgreSQL y .NET (money como decimal con dos decimales, smallint como short), salvo CustomerID (S-22) y las imágenes, que se guardan como URL (S-04).
+- **S-19:** El esquema conserva todas las tablas y columnas del modelo del enunciado, y su nulabilidad: solo lo que está en negrita es obligatorio en la base de datos (en Products, solo ProductName; las demás columnas son opcionales, con 0 o falso por defecto). Las reglas más estrictas se aplican en la API y se documentan como supuestos (S-15, S-23). Solo se agregan columnas que una función exige (S-24, auditoría y cargas). Los tipos y longitudes, que el modelo no define, toman como referencia el Northwind original con su equivalente en PostgreSQL y .NET (money como decimal con dos decimales, smallint como short), salvo CustomerID (S-22) y las imágenes, que se guardan como URL (S-04).
 
 ## Terminado cuando
 

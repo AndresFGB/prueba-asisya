@@ -30,11 +30,11 @@ Artículo del catálogo que se expone a clientes y procesos internos. Existe par
 | ProductName | string | Nombre del producto; obligatorio, hasta 40 caracteres (índice I3 del modelo). |
 | CategoryId | int? | Categoría a la que pertenece; opcional en la base de datos, como en el modelo, y obligatoria en la API (S-15). |
 | QuantityPerUnit | string? | Presentación del producto; opcional, hasta 20 caracteres. |
-| UnitPrice | decimal | Precio unitario con dos decimales; mayor o igual a 0. |
-| UnitsInStock | short | Unidades disponibles; mayor o igual a 0. |
-| UnitsOnOrder | short | Unidades solicitadas al proveedor; mayor o igual a 0. |
-| ReorderLevel | short | Existencia mínima para reordenar; mayor o igual a 0. |
-| Discontinued | bool | Indica si el producto ya no se vende; por defecto falso. |
+| UnitPrice | decimal? | Precio unitario con dos decimales; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| UnitsInStock | short? | Unidades disponibles; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| UnitsOnOrder | short? | Unidades solicitadas al proveedor; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| ReorderLevel | short? | Existencia mínima para reordenar; opcional, como en el modelo, con 0 por defecto; mayor o igual a 0 cuando tiene valor. |
+| Discontinued | bool? | Indica si el producto ya no se vende; opcional, como en el modelo, con falso por defecto. |
 | SupplierId | int? | Proveedor del producto; opcional, como en el modelo. En la entrega 1 la columna existe y queda vacía; la API la asigna en la fase 2. |
 
 ### ED-02 — Categoría
@@ -82,7 +82,7 @@ Base: `/api`. **Público** = sin token; **Token** = exige JWT.
 ### R04F — Crear un producto
 
 - **Tipo:** Funcional · **Prioridad:** Alta
-- **Descripción:** El sistema debe permitir crear un producto individual, con sus datos y una categoría existente, mediante `POST /products`.
+- **Descripción:** El sistema debe permitir crear un producto individual, con sus datos y una categoría existente, mediante `POST /products`. Solo el nombre y la categoría son obligatorios; los valores numéricos que se omitan toman 0 y el indicador de descontinuado, falso.
 - **Razón:** El enunciado pide formularios para crear productos en la SPA (R19F) pero no define su endpoint; el `POST /Product` del enunciado se reserva para la generación masiva (R05F).
 - **Criterio de aceptación:** Datos válidos responden 201 con el producto creado; datos inválidos (por ejemplo precio negativo o categoría inexistente) responden 400 con el detalle del error.
 
