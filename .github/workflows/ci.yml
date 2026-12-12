@@ -1,0 +1,54 @@
+# Integración continua del back (R17NF, R11NF, R10NF).
+# La SPA se agrega en el bloque 08 y la construcción de imágenes en el bloque 09.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: Back (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: Instalar el SDK de .NET (global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restaurar
+        id: restore
+        run: dotnet restore Catalog.sln
+
+      - name: Compilar
+        run: dotnet build Catalog.sln --no-restore -c Release
+
+      # Las pruebas de integración levantan PostgreSQL con Testcontainers sobre el Docker del runner.
+      - name: Probar
+        run: dotnet test Catalog.sln --no-build -c Release
+
+      - name: Verificar estilo (R11NF)
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: dotnet format Catalog.sln --verify-no-changes --no-restore
+
+      # `dotnet list package --vulnerable` termina en 0 aunque encuentre vulnerabilidades:
+      # el script falla solo ante severidad alta o crítica.
+      - name: Revisar dependencias vulnerables (R10NF)
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: |
+          dotnet list Catalog.sln package --vulnerable --include-transitive --format json > vulnerable.json
+          python3 .github/scripts/check_vulnerable.py vulnerable.json
