@@ -17,6 +17,7 @@ public static class SecurityRegistration
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+        services.AddSingleton<DecoyPasswordHash>();
         services.AddScoped<AuthService>();
         services.AddScoped<AdminSeeder>();
         services.AddHostedService<AdminSeedingService>();

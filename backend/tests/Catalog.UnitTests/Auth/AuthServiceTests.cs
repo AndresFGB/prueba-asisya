@@ -11,7 +11,8 @@ public class AuthServiceTests
     private readonly Mock<ITokenIssuer> _tokens = new();
     private readonly User _admin = new() { UserId = 1, UserName = "admin", PasswordHash = "hash" };
 
-    private AuthService CreateService() => new(_users.Object, _hasher.Object, _tokens.Object);
+    private AuthService CreateService(DecoyPasswordHash? decoy = null) =>
+        new(_users.Object, _hasher.Object, _tokens.Object, decoy ?? new DecoyPasswordHash(_hasher.Object));
 
     private static LoginRequest Request(string userName = "admin") => new() { UserName = userName, Password = "clave" };
 
@@ -53,5 +54,18 @@ public class AuthServiceTests
         Assert.Null(response);
         _hasher.Verify(h => h.Verify("senuelo", "clave"), Times.Once);
         _tokens.Verify(t => t.Issue(It.IsAny<User>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Decoy_hash_is_computed_once_for_many_unknown_users()
+    {
+        _hasher.Setup(h => h.Hash(string.Empty)).Returns("senuelo");
+        var decoy = new DecoyPasswordHash(_hasher.Object);
+
+        await CreateService(decoy).LoginAsync(Request("otro"), CancellationToken.None);
+        await CreateService(decoy).LoginAsync(Request("nadie"), CancellationToken.None);
+
+        _hasher.Verify(h => h.Hash(It.IsAny<string>()), Times.Once);
+        _hasher.Verify(h => h.Verify("senuelo", "clave"), Times.Exactly(2));
     }
 }

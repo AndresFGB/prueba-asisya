@@ -1,7 +1,11 @@
 namespace Catalog.Application.Auth;
 
 /// <summary>Inicio de sesión del administrador (R01F).</summary>
-public sealed class AuthService(IUserRepository users, IPasswordHasher hasher, ITokenIssuer tokens)
+public sealed class AuthService(
+    IUserRepository users,
+    IPasswordHasher hasher,
+    ITokenIssuer tokens,
+    DecoyPasswordHash decoy)
 {
     /// <summary>Devuelve el token, o null si el usuario o la contraseña no son válidos.</summary>
     public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -10,7 +14,7 @@ public sealed class AuthService(IUserRepository users, IPasswordHasher hasher, I
         if (user is null)
         {
             // Mismo trabajo que con un usuario existente, para no revelar cuáles existen (diseño D6).
-            hasher.Verify(hasher.Hash(string.Empty), request.Password);
+            hasher.Verify(decoy.Value, request.Password);
             return null;
         }
 

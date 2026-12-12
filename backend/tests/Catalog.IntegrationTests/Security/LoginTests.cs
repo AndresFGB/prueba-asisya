@@ -5,6 +5,7 @@ using System.Text.Json;
 using Catalog.Application.Auth;
 using Catalog.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Catalog.IntegrationTests.Security;
 
@@ -67,6 +68,17 @@ public class LoginTests(PostgresFixture fixture) : ApiTest(fixture)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public void Decoy_hash_is_shared_by_all_requests()
+    {
+        using var first = Factory.Services.CreateScope();
+        using var second = Factory.Services.CreateScope();
+
+        Assert.Same(
+            first.ServiceProvider.GetRequiredService<DecoyPasswordHash>(),
+            second.ServiceProvider.GetRequiredService<DecoyPasswordHash>());
     }
 
     [Fact]
