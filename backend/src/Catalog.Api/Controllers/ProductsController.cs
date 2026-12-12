@@ -1,0 +1,75 @@
+using Catalog.Application.Products;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Catalog.Api.Controllers;
+
+[ApiController]
+[Route("products")]
+public class ProductsController(ProductService products) : ControllerBase
+{
+    /// <summary>Crea un producto (R04F).</summary>
+    [HttpPost]
+    [ProducesResponseType<ProductResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ProductResponse>> Create(
+        ProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var product = await products.CreateAsync(request, cancellationToken);
+
+        return product is null
+            ? CategoryNotFound()
+            : CreatedAtAction(nameof(Get), new { id = product.ProductId }, product);
+    }
+
+    /// <summary>Detalle del producto con la imagen de su categoría (R11F).</summary>
+    [HttpGet("{id}")]
+    [AllowAnonymous]
+    [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductResponse>> Get(int id, CancellationToken cancellationToken)
+    {
+        var product = await products.GetAsync(id, cancellationToken);
+
+        return product is null ? ProductNotFound() : product;
+    }
+
+    /// <summary>Reemplaza los datos editables del producto (R12F).</summary>
+    [HttpPut("{id}")]
+    [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductResponse>> Update(
+        int id,
+        ProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await products.UpdateAsync(id, request, cancellationToken);
+
+        return result.Status switch
+        {
+            ProductUpdateStatus.ProductNotFound => ProductNotFound(),
+            ProductUpdateStatus.CategoryNotFound => CategoryNotFound(),
+            _ => result.Product!,
+        };
+    }
+
+    /// <summary>Elimina el producto (R13F).</summary>
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken) =>
+        await products.DeleteAsync(id, cancellationToken) ? NoContent() : ProductNotFound();
+
+    private ObjectResult ProductNotFound() =>
+        Problem(statusCode: StatusCodes.Status404NotFound, title: "El producto no existe.");
+
+    private ActionResult CategoryNotFound()
+    {
+        ModelState.AddModelError(nameof(ProductRequest.CategoryId), "La categoría indicada no existe.");
+        return ValidationProblem(ModelState);
+    }
+}

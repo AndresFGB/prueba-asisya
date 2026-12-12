@@ -1,16 +1,21 @@
 using Catalog.Api.Authentication;
 using Catalog.Api.Configuration;
+using Catalog.Api.OpenApi;
+using Catalog.Application.Categories;
+using Catalog.Application.Products;
 using Catalog.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddCatalogOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddCatalogOptions();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCatalogSecurity();
+builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<ProductService>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 
@@ -29,13 +34,14 @@ app.UseRouting();
 
 // Antes de la autenticación: la petición previa del navegador no lleva token.
 app.UseCors();
+
+// Middleware, no endpoint: va antes de la autorización porque la política por defecto lo bloquearía.
+// La ruta del documento es relativa para que funcione con el prefijo /api y detrás de Nginx.
+app.UseSwaggerUI(options => options.SwaggerEndpoint("../openapi/v1.json", "Catalog API"));
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi().AllowAnonymous();
-}
+app.MapOpenApi().AllowAnonymous();
 
 app.MapControllers();
 

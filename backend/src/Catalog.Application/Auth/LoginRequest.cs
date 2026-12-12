@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Catalog.Application.Validation;
 using Catalog.Domain.Entities;
 
 namespace Catalog.Application.Auth;
@@ -10,6 +11,7 @@ public sealed class LoginRequest
 
     [Required]
     [StringLength(User.UserNameMaxLength)]
+    [NoNullCharacter]
     public string UserName { get; set; } = string.Empty;
 
     [Required]

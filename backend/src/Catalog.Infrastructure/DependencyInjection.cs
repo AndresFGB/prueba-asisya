@@ -1,4 +1,7 @@
 using Catalog.Application.Auth;
+using Catalog.Application.Categories;
+using Catalog.Application.Health;
+using Catalog.Application.Products;
 using Catalog.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +21,9 @@ public static class DependencyInjection
         services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(connectionString));
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IDatabaseStatus, DatabaseStatus>();
 
         return services;
     }
