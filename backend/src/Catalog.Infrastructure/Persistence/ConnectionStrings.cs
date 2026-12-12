@@ -20,7 +20,7 @@ public static class ConnectionStrings
             throw new InvalidOperationException(
                 $"Falta la cadena de conexión '{CatalogName}'. Defina la variable de entorno " +
                 $"{EnvironmentVariable} o, en desarrollo, guárdela en User Secrets: " +
-                $"dotnet user-secrets set \"ConnectionStrings:{CatalogName}\" \"<cadena>\" --project src/Catalog.Api");
+                $"dotnet user-secrets set \"ConnectionStrings:{CatalogName}\" \"<cadena>\" --project backend/src/Catalog.Api");
         }
 
         return value;

@@ -252,18 +252,20 @@ Reglas de la vista:
 
 ```text
 Catalog/
-├── global.json              fija el SDK de .NET 10
 ├── .editorconfig            reglas de estilo verificadas en CI
-├── Catalog.sln
-├── src/
-│   ├── Catalog.Domain/
-│   ├── Catalog.Application/
-│   ├── Catalog.Infrastructure/
-│   └── Catalog.Api/
-├── tests/
-│   ├── Catalog.UnitTests/
-│   └── Catalog.IntegrationTests/
-├── web/                     SPA en React + Vite + TypeScript
+├── backend/                 solución .NET de la API
+│   ├── global.json          fija el SDK de .NET 10
+│   ├── Catalog.sln
+│   ├── Directory.Build.props, Directory.Packages.props
+│   ├── src/
+│   │   ├── Catalog.Domain/
+│   │   ├── Catalog.Application/
+│   │   ├── Catalog.Infrastructure/
+│   │   └── Catalog.Api/
+│   └── tests/
+│       ├── Catalog.UnitTests/
+│       └── Catalog.IntegrationTests/
+├── frontend/                SPA en React + Vite + TypeScript
 ├── docker/                  Dockerfiles y configuración de Nginx
 ├── docker-compose.yml
 ├── .env.example
@@ -282,7 +284,7 @@ Pipeline (R17NF): en cada push y pull request compila y prueba el back (unitaria
 | Entidades y reglas | Catalog.Domain | Servicio `api` | R13NF |
 | Persistencia, migraciones, COPY | Catalog.Infrastructure | Servicios `api` y `migrate` | R15NF, R23NF, R01I–R03I |
 | Proceso de fondo de cargas | Catalog.Infrastructure | Servicio `api` (cada réplica) | R05F, R26NF |
-| SPA | `web/` | Servicio `web` | R14F–R21F, R45F, R78F |
+| SPA | `frontend/` | Servicio `web` | R14F–R21F, R45F, R78F |
 | Entrada única y límite de tasa | — | Servicio `web` (Nginx) | R03NF, R40NF |
 
 Reglas de correspondencia:

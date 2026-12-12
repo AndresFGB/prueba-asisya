@@ -17,10 +17,15 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
+# La solución del back vive en backend/; la SPA irá en frontend/ (bloque 08).
+
 jobs:
   backend:
     name: Back (.NET)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - name: Obtener el código
         uses: actions/checkout@v4
@@ -28,7 +33,7 @@ jobs:
       - name: Instalar el SDK de .NET (global.json)
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          global-json-file: backend/global.json
 
       - name: Restaurar
         id: restore
@@ -51,4 +56,4 @@ jobs:
         if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: |
           dotnet list Catalog.sln package --vulnerable --include-transitive --format json > vulnerable.json
-          python3 .github/scripts/check_vulnerable.py vulnerable.json
+          python3 ../.github/scripts/check_vulnerable.py vulnerable.json

@@ -31,7 +31,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         {
             throw new InvalidOperationException(
                 "Las pruebas de integración necesitan Docker Desktop encendido (Testcontainers). " +
-                "Las pruebas unitarias corren sin Docker: dotnet test tests/Catalog.UnitTests",
+                "Las pruebas unitarias corren sin Docker: dotnet test backend/tests/Catalog.UnitTests",
                 exception);
         }
 
