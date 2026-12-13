@@ -74,3 +74,10 @@ Si al guardar la API responde 409 por datos desactualizados, la SPA SHALL avisar
 #### Scenario: Modificado en otra pestaña
 - **WHEN** se guarda un producto que cambió desde que se abrió
 - **THEN** se muestra el aviso, no se sobrescribe y «Recargar datos» llena el formulario con lo actual
+
+### Requirement: Descargar la exportación
+El listado SHALL ofrecer un botón que descargue el CSV de los productos con los filtros aplicados (R53F).
+
+#### Scenario: Filtro SERVIDORES
+- **WHEN** se filtra por SERVIDORES y se pulsa «Exportar CSV»
+- **THEN** se descarga un archivo pedido con ese filtro, sin la página
