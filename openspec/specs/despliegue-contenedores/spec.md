@@ -23,3 +23,10 @@ El sistema SHALL crear el esquema y el administrador en el primer arranque, una 
 #### Scenario: Volumen ya inicializado
 - **WHEN** se vuelve a arrancar
 - **THEN** la inicialización termina bien sin duplicar el administrador ni perder datos
+
+### Requirement: Usuario de base de datos de la API (R28NF)
+Las réplicas SHALL conectarse con un usuario distinto del dueño del esquema, que crea el servicio `migrate` a partir de `POSTGRES_APP_PASSWORD`.
+
+#### Scenario: Falta la contraseña
+- **WHEN** `.env` no define `POSTGRES_APP_PASSWORD`
+- **THEN** Compose se detiene con un mensaje que la nombra
