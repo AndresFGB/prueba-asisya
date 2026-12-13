@@ -39,7 +39,7 @@ export const productSchema = z.object({
         .min(1, 'El nombre es obligatorio.')
         .max(40, 'Máximo 40 caracteres.'),
     categoryId: z.string().min(1, 'La categoría es obligatoria.').transform(Number),
-    // Sin campo visible: se devuelve al guardar para no borrar el proveedor (R57F).
+    // Vacío es «sin proveedor» (R57F).
     supplierId: z.string().transform((value) => (value ? Number(value) : null)),
     quantityPerUnit: z
         .string()

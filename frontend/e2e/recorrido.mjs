@@ -1,4 +1,4 @@
-// Recorrido de aceptación de la SPA en un navegador real (R14F–R21F, R43F–R45F, R78F).
+// Recorrido de aceptación de la SPA en un navegador real (R14F–R21F, R43F–R45F, R74F–R76F, R78F).
 //
 // Necesita el sistema levantado sobre una base SIN categorías ni productos: crea SERVIDORES y
 // CLOUD y genera 100.000 productos. Use un proyecto de compose desechable. Desde frontend/:
@@ -111,6 +111,83 @@ ok('R18F paginación', page.url().includes('page=2'));
 await page.goBack();
 await page.getByText(/Página 1 de/).waitFor();
 ok('R21F atrás conserva filtros, sin recargar', page.url().includes('minPrice=10') && loads === 0);
+
+const field = (name) => page.getByLabel(name, { exact: true });
+/** Elige por texto cuando las opciones de una lista llegan de la API. */
+const choose = async (label, text) => {
+    const option = field(label).locator('option', { hasText: text }).first();
+    await option.waitFor({ state: 'attached' });
+    await field(label).selectOption(await option.getAttribute('value'));
+};
+const createCompany = async (menu, name) => {
+    await nav(menu);
+    await field('Nombre de la empresa').fill(name);
+    await click('Guardar');
+    await page.getByRole('cell', { name, exact: true }).waitFor();
+    ok(`R74F ${name} creado y listado`, true);
+};
+const editProduct = async () => {
+    await nav('Productos');
+    await field('Buscar por nombre').fill('Rack e2e');
+    await click('Buscar');
+    await page.getByRole('link', { name: 'Editar Rack e2e' }).click();
+    await field('Proveedor').waitFor();
+};
+
+await createCompany('Proveedores', 'Proveedor e2e');
+await createCompany('Clientes', 'Cliente e2e');
+await editProduct();
+await choose('Proveedor', 'Proveedor e2e');
+await click('Guardar');
+await page.getByRole('link', { name: 'Editar Rack e2e' }).waitFor();
+await editProduct();
+ok(
+    'R74F el producto muestra su proveedor',
+    (await field('Proveedor').locator('option:checked').textContent()) === 'Proveedor e2e',
+);
+
+const order = async (quantity) => {
+    await nav('Órdenes');
+    await page.getByRole('link', { name: 'Nueva orden' }).click();
+    await choose('Cliente', 'Cliente e2e');
+    await field('Vendedor').selectOption({ index: 1 });
+    await field('Buscar producto').fill('Rack e2e');
+    await choose('Producto', 'Rack e2e');
+    await field('Cantidad de Rack e2e').fill(quantity);
+    await click('Registrar orden');
+};
+const button = (name) => page.getByRole('button', { name, exact: true });
+
+await order('99');
+await page.getByRole('alert').filter({ hasText: 'existencias' }).waitFor();
+ok('R75F sin existencias: error y no se crea', page.url().endsWith('/orders/new'));
+await field('Cantidad de Rack e2e').fill('2');
+await click('Registrar orden');
+await page.waitForURL(/orders\/\d+$/);
+await button('Despachar').waitFor();
+ok('R75F orden registrada', await page.getByText('Total: 199.00').isVisible());
+ok('R76F pendiente: despachar y cancelar', await button('Cancelar').isVisible());
+await field('Transportadora').locator('option').nth(1).waitFor({ state: 'attached' });
+await field('Transportadora').selectOption({ index: 1 });
+await button('Despachar').click();
+await page.getByText('Despachada el').waitFor();
+ok(
+    'R76F despachada: sin acciones',
+    (await button('Despachar').count()) === 0 && (await button('Cancelar').count()) === 0,
+);
+
+await order('1');
+await page.waitForURL(/orders\/\d+$/);
+await button('Cancelar').click();
+await page.getByText('Cancelada', { exact: true }).waitFor();
+ok('R76F cancelada: sin acciones', (await button('Despachar').count()) === 0);
+await editProduct();
+ok('R76F cancelar devuelve existencias', (await field('Existencias').inputValue()) === '1');
+await nav('Órdenes');
+await field('Estado').selectOption('Despachada');
+await page.waitForURL(/status=Despachada/);
+await page.getByText(/\(1 órdenes\)/).waitFor();
+ok('R76F filtro por estado', true);
 
 await click('Cerrar sesión');
 await page.waitForURL('**/login');

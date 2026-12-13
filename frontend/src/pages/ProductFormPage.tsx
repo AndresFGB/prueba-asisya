@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { listCategories, type Category } from '../api/categories';
 import { toApiError } from '../api/errors';
@@ -12,6 +12,8 @@ import {
     type ProductInput,
 } from '../api/products';
 import { Field } from '../components/Field';
+import { Picker } from '../components/Picker';
+import { loadSupplierOptions } from '../components/pickers';
 import { useResource } from '../components/useResource';
 import { productSchema, toFormValues, type ProductForm } from '../products/productSchema';
 
@@ -55,6 +57,7 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
     const listUrl = from ? `/products?${from}` : '/products';
     const [failure, setFailure] = useState('');
     const {
+        control,
         register,
         handleSubmit,
         setError,
@@ -63,6 +66,8 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
         resolver: zodResolver(productSchema),
         defaultValues: toFormValues(product ?? undefined),
     });
+
+    const { field: supplier } = useController({ control, name: 'supplierId' });
 
     const submit = handleSubmit(async (input) => {
         setFailure('');
@@ -115,6 +120,18 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
                     No hay categorías. <Link to="/categories">Cree una primero.</Link>
                 </p>
             )}
+            <Picker
+                id="supplierId"
+                label="Proveedor"
+                emptyLabel="Sin proveedor"
+                load={loadSupplierOptions}
+                value={supplier.value}
+                onChange={supplier.onChange}
+                selectedLabel={
+                    supplier.value === String(product?.supplierId) ? product?.supplierName : null
+                }
+                error={errors.supplierId?.message}
+            />
             <Field
                 id="quantityPerUnit"
                 label="Cantidad por unidad"

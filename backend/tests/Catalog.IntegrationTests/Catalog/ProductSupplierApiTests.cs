@@ -19,7 +19,9 @@ public class ProductSupplierApiTests(PostgresFixture fixture) : CatalogApiTest(f
 
         var created = await CreateProductAsync(client, category.CategoryId, supplier);
 
-        Assert.Equal(supplier, (await GetAsync(client, created.ProductId)).SupplierId);
+        var found = await GetAsync(client, created.ProductId);
+        Assert.Equal((supplier, "Andes Tec"), (found.SupplierId, found.SupplierName));
+        Assert.Equal("Andes Tec", created.SupplierName);
         Assert.Null((await CreateProductAsync(client, category.CategoryId, null)).SupplierId);
     }
 

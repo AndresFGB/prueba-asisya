@@ -13,6 +13,7 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
     {
         var query = context.Products.AsNoTracking()
             .Include(product => product.Category)
+            .Include(product => product.Supplier)
             .AsQueryable();
 
         if (filter.CategoryId is { } categoryId)
@@ -68,6 +69,7 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
     public Task<Product?> FindWithCategoryAsync(int productId, CancellationToken cancellationToken) =>
         context.Products.AsNoTracking()
             .Include(product => product.Category)
+            .Include(product => product.Supplier)
             .SingleOrDefaultAsync(product => product.ProductId == productId, cancellationToken);
 
     public Task<Product?> FindForUpdateAsync(int productId, CancellationToken cancellationToken) =>

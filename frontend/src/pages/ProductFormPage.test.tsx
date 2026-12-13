@@ -12,6 +12,7 @@ const existing = {
     categoryId: 2,
     categoryName: 'CLOUD',
     supplierId: 3,
+    supplierName: 'Andes Tec',
     quantityPerUnit: '1 unidad',
     unitPrice: 100.5,
     unitsInStock: 4,
@@ -29,6 +30,9 @@ function api(write: [number, unknown?] = [201, existing]) {
         }
         if (r.url === '/categories') {
             return [200, [{ categoryId: 2, categoryName: 'CLOUD' }]];
+        }
+        if (r.url === '/suppliers') {
+            return [200, { items: [{ supplierId: 4, companyName: 'Nube Sur' }] }];
         }
         if (r.url === '/products/7') {
             return [200, existing];
@@ -97,6 +101,21 @@ describe('ProductFormPage', () => {
             reorderLevel: 2,
             discontinued: true,
         });
+    });
+
+    it('muestra el proveedor actual y permite cambiarlo', async () => {
+        const requests = api([200, existing]);
+        renderApp('/products/7/edit');
+
+        const supplier = await screen.findByLabelText('Proveedor');
+        await screen.findByRole('option', { name: 'Nube Sur' });
+        expect((supplier as HTMLSelectElement).selectedOptions[0].textContent).toBe('Andes Tec');
+        await userEvent.selectOptions(supplier, 'Nube Sur');
+        await save();
+
+        await waitFor(() => expect(requests.some((r) => r.method === 'put')).toBe(true));
+        const put = requests.find((r) => r.method === 'put')!;
+        expect(JSON.parse(put.data).supplierId).toBe(4);
     });
 
     it('muestra junto al campo el error de la API', async () => {

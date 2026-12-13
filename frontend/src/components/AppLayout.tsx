@@ -15,6 +15,15 @@ export function AppLayout() {
                     <NavLink to="/bulk-loads" className="nav-link">
                         Generación masiva
                     </NavLink>
+                    <NavLink to="/orders" className="nav-link">
+                        Órdenes
+                    </NavLink>
+                    <NavLink to="/suppliers" className="nav-link">
+                        Proveedores
+                    </NavLink>
+                    <NavLink to="/customers" className="nav-link">
+                        Clientes
+                    </NavLink>
                     <button
                         type="button"
                         className="ml-auto text-slate-300 hover:bg-slate-800 hover:text-white"

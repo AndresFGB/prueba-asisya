@@ -15,6 +15,8 @@ public sealed class ProductResponse
 
     public int? SupplierId { get; init; }
 
+    public string? SupplierName { get; init; }
+
     public string? QuantityPerUnit { get; init; }
 
     public decimal? UnitPrice { get; init; }

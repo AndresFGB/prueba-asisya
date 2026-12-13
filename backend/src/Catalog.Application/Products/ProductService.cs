@@ -2,6 +2,7 @@ using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Application.Suppliers;
+using Catalog.Domain.Entities;
 using Microsoft.Extensions.Options;
 
 namespace Catalog.Application.Products;
@@ -24,7 +25,8 @@ public sealed class ProductService(
             return new(ProductWriteStatus.CategoryNotFound);
         }
 
-        if (await SupplierIsMissingAsync(request.SupplierId, cancellationToken))
+        var supplier = await FindSupplierAsync(request.SupplierId, cancellationToken);
+        if (request.SupplierId is not null && supplier is null)
         {
             return new(ProductWriteStatus.SupplierNotFound);
         }
@@ -32,7 +34,7 @@ public sealed class ProductService(
         var product = request.ToProduct();
         await products.AddAsync(product, cancellationToken);
 
-        return new(ProductWriteStatus.Saved, product.ToResponse(category));
+        return new(ProductWriteStatus.Saved, product.ToResponse(category, supplier));
     }
 
     /// <summary>
@@ -77,7 +79,7 @@ public sealed class ProductService(
 
         return new PagedResponse<ProductResponse>
         {
-            Items = [.. found.Items.Select(product => product.ToResponse(product.Category))],
+            Items = [.. found.Items.Select(product => product.ToResponse(product.Category, product.Supplier))],
             Page = query.Page,
             PageSize = query.PageSize,
             TotalCount = found.TotalCount,
@@ -95,7 +97,7 @@ public sealed class ProductService(
         }
 
         var product = await products.FindWithCategoryAsync(productId, cancellationToken);
-        var response = product?.ToResponse(product.Category);
+        var response = product?.ToResponse(product.Category, product.Supplier);
         if (response is not null)
         {
             cache.Set(key, response);
@@ -121,7 +123,8 @@ public sealed class ProductService(
             return new(ProductWriteStatus.CategoryNotFound);
         }
 
-        if (await SupplierIsMissingAsync(request.SupplierId, cancellationToken))
+        var supplier = await FindSupplierAsync(request.SupplierId, cancellationToken);
+        if (request.SupplierId is not null && supplier is null)
         {
             return new(ProductWriteStatus.SupplierNotFound);
         }
@@ -135,7 +138,7 @@ public sealed class ProductService(
 
         cache.Remove(CatalogCacheKeys.Product(productId));
 
-        return new(ProductWriteStatus.Saved, product.ToResponse(category));
+        return new(ProductWriteStatus.Saved, product.ToResponse(category, supplier));
     }
 
     public async Task<ProductDeleteStatus> DeleteAsync(int productId, CancellationToken cancellationToken)
@@ -149,8 +152,8 @@ public sealed class ProductService(
         return status;
     }
 
-    private async Task<bool> SupplierIsMissingAsync(int? supplierId, CancellationToken cancellationToken) =>
-        supplierId is { } id && await suppliers.FindByIdAsync(id, cancellationToken) is null;
+    private async Task<Supplier?> FindSupplierAsync(int? supplierId, CancellationToken cancellationToken) =>
+        supplierId is { } id ? await suppliers.FindByIdAsync(id, cancellationToken) : null;
 
     private static string? NormalizeSearch(string? search) =>
         string.IsNullOrWhiteSpace(search) ? null : search.Trim();

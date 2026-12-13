@@ -18,6 +18,7 @@ export interface Product {
     categoryId: number | null;
     categoryName: string | null;
     supplierId: number | null;
+    supplierName: string | null;
     categoryPicture: string | null;
     quantityPerUnit: string | null;
     unitPrice: number | null;

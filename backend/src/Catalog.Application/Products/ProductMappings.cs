@@ -29,9 +29,9 @@ public static class ProductMappings
     }
 
     /// <summary>
-    /// La categoría llega aparte: asignarla a la entidad nueva haría que se intentara insertar.
+    /// La categoría y el proveedor llegan aparte: asignarlos a la entidad nueva haría que se intentaran insertar.
     /// </summary>
-    public static ProductResponse ToResponse(this Product product, Category? category) =>
+    public static ProductResponse ToResponse(this Product product, Category? category, Supplier? supplier) =>
         new()
         {
             ProductId = product.ProductId,
@@ -40,6 +40,7 @@ public static class ProductMappings
             CategoryName = category?.CategoryName,
             CategoryPicture = category?.Picture,
             SupplierId = product.SupplierId,
+            SupplierName = supplier?.CompanyName,
             QuantityPerUnit = product.QuantityPerUnit,
             UnitPrice = product.UnitPrice,
             UnitsInStock = product.UnitsInStock,

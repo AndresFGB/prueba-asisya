@@ -84,7 +84,7 @@ public class ProductServiceTests
             new ProductRequest { ProductName = "VM", CategoryId = Cloud.CategoryId, SupplierId = 3 },
             CancellationToken.None);
 
-        Assert.Equal(3, result.Product!.SupplierId);
+        Assert.Equal((3, "Andes Tec"), (result.Product!.SupplierId, result.Product.SupplierName));
     }
 
     [Fact]
