@@ -7,7 +7,7 @@ Permite generar en segundo plano grandes cantidades de productos aleatorios asoc
 ## Requirements
 
 ### Requirement: Contrato de las cargas masivas (SRS 0.7)
-`POST /products/bulk-loads/generate` SHALL recibir `{ "count": N }`. La carga SHALL representarse con `bulkLoadId`, `status`, `source`, `requested`, `batchSize`, `totalBatches`, `confirmedBatches`, `inserted`, `processedBy`, `requestedBy`, `requestedAt`, `startedAt` y `finishedAt`, en camelCase. `status` SHALL tomar solo `Pendiente`, `EnProceso`, `Completada` o `Fallida`.
+`POST /products/bulk-loads/generate` SHALL recibir `{ "count": N }`. La carga SHALL representarse con `bulkLoadId`, `status`, `source`, `target`, `requested`, `batchSize`, `totalBatches`, `confirmedBatches`, `inserted`, `failed`, `processedBy`, `requestedBy`, `requestedAt`, `startedAt`, `finishedAt` y `errors`, en camelCase. `status` SHALL tomar solo `Pendiente`, `EnProceso`, `Completada` o `Fallida`.
 
 #### Scenario: Forma de la respuesta
 - **WHEN** se registra o se consulta una carga
@@ -16,6 +16,10 @@ Permite generar en segundo plano grandes cantidades de productos aleatorios asoc
 #### Scenario: Documentación
 - **WHEN** se consulta la especificación OpenAPI
 - **THEN** documenta los dos endpoints con su cuerpo, sus respuestas 202, 400, 401, 404 y 409, y la marca de token
+
+#### Scenario: Errores por registro
+- **WHEN** se consulta una carga con registros fallidos
+- **THEN** `errors` trae de cada uno `position`, `batchNumber`, `field`, `code` y `message`, por posición
 
 ### Requirement: Registrar una carga de productos aleatorios (R05F, R40F)
 El sistema SHALL registrar mediante `POST /products/bulk-loads/generate` (alias `POST /Product`), con token, una carga de N productos y responder 202 de inmediato con la carga en estado Pendiente y la cabecera `Location` hacia su consulta. N SHALL estar entre 1 y el máximo configurado (100.000 por defecto).
