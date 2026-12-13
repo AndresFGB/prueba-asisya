@@ -31,3 +31,14 @@ Las respuestas de error SHALL usar Problem Details (`application/problem+json`),
 #### Scenario: Códigos de la batería
 - **WHEN** la API responde 400, 401, 404, 409 o 503
 - **THEN** el tipo de contenido es `application/problem+json`
+
+### Requirement: Caída de la base de datos (R32NF)
+Si la base de datos no está disponible, la API SHALL responder 503 con Problem Details, sin caerse, y MUST volver a responder sin reiniciarse cuando la base regrese.
+
+#### Scenario: Base detenida
+- **WHEN** se consulta `GET /health` o el listado con la base detenida
+- **THEN** responden 503
+
+#### Scenario: Base recuperada
+- **WHEN** la base vuelve a estar disponible
+- **THEN** responden 200 sin reiniciar la API

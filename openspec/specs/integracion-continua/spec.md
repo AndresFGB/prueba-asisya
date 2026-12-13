@@ -60,3 +60,10 @@ El pipeline SHALL compilar la SPA, verificar su estilo, ejecutar sus pruebas y e
 #### Scenario: Error de estilo
 - **WHEN** un commit introduce un error de ESLint
 - **THEN** la ejecución del pipeline termina en rojo
+
+### Requirement: Imágenes construidas en el pipeline
+El pipeline SHALL construir las imágenes Docker de la API y de la SPA y fallar si alguna no se construye (R21NF).
+
+#### Scenario: Dockerfile roto
+- **WHEN** un commit rompe la construcción de una imagen
+- **THEN** la ejecución del pipeline termina en rojo
