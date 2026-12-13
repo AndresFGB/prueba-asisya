@@ -273,7 +273,7 @@ Catalog/
 └── docs/                    SRS, esta descripción de arquitectura
 ```
 
-Pipeline (R17NF): en cada push y pull request compila y prueba el back (unitarias e integración con Testcontainers), verifica el estilo con `dotnet format --verify-no-changes`, revisa dependencias vulnerables, compila la SPA con su verificación de estilo y construye las imágenes Docker.
+Pipeline (R17NF): en cada push y pull request compila y prueba el back (unitarias e integración con Testcontainers), verifica el estilo con `dotnet format --verify-no-changes`, revisa dependencias vulnerables, compila la SPA con su verificación de estilo, ejecuta sus pruebas y `npm audit`, y construye las imágenes Docker.
 
 ## 5. Correspondencias
 

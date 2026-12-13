@@ -1,0 +1,166 @@
+import { useCallback, useEffect, useRef, type ChangeEvent, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { listCategories } from '../api/categories';
+import { listProducts } from '../api/products';
+import { Field } from '../components/Field';
+import { useResource } from '../components/useResource';
+import { FILTER_NAMES, readFilters, toSearchParams, type Filters } from '../products/listParams';
+
+export function ProductListPage() {
+    const [params, setParams] = useSearchParams();
+    const query = params.toString();
+    const form = useRef<HTMLFormElement>(null);
+    const { data: categories } = useResource(listCategories);
+    const load = useCallback(
+        (signal: AbortSignal) => listProducts(new URLSearchParams(query), signal),
+        [query],
+    );
+    const { data: page, error } = useResource(load);
+
+    // La URL manda: al volver «atrás», los controles muestran los criterios de esa consulta.
+    useEffect(() => {
+        const filters = readFilters(new URLSearchParams(query));
+        for (const name of FILTER_NAMES) {
+            const control = form.current!.elements.namedItem(name) as HTMLInputElement;
+            control.value = filters[name];
+        }
+    }, [query, categories]);
+
+    // Cambiar un criterio vuelve a la primera página.
+    const apply = () => {
+        const values = new FormData(form.current!);
+        const filters = Object.fromEntries(
+            FILTER_NAMES.map((name) => [name, String(values.get(name) ?? '')]),
+        ) as Filters;
+        setParams(toSearchParams(filters));
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        apply();
+    };
+
+    const applyOnSelect = (event: ChangeEvent<HTMLFormElement>) => {
+        if (event.target instanceof HTMLSelectElement) {
+            apply();
+        }
+    };
+
+    const goTo = (number: number) => setParams(toSearchParams(readFilters(params), number));
+
+    return (
+        <>
+            <h1>Productos</h1>
+            <p>
+                <Link to="/products/new">Nuevo producto</Link>
+            </p>
+            <form
+                ref={form}
+                className="filters"
+                onSubmit={submit}
+                onChange={applyOnSelect}
+                noValidate
+            >
+                <Field id="search" label="Buscar por nombre">
+                    <input id="search" name="search" type="search" maxLength={40} />
+                </Field>
+                <Field id="categoryId" label="Categoría">
+                    <select id="categoryId" name="categoryId">
+                        <option value="">Todas</option>
+                        {categories?.map((category) => (
+                            <option key={category.categoryId} value={category.categoryId}>
+                                {category.categoryName}
+                            </option>
+                        ))}
+                    </select>
+                </Field>
+                <Field id="minPrice" label="Precio mínimo">
+                    <input id="minPrice" name="minPrice" type="number" min="0" step="0.01" />
+                </Field>
+                <Field id="maxPrice" label="Precio máximo">
+                    <input id="maxPrice" name="maxPrice" type="number" min="0" step="0.01" />
+                </Field>
+                <Field id="sortBy" label="Ordenar por">
+                    <select id="sortBy" name="sortBy">
+                        <option value="">Identificador</option>
+                        <option value="name">Nombre</option>
+                        <option value="price">Precio</option>
+                    </select>
+                </Field>
+                <Field id="sortDirection" label="Sentido">
+                    <select id="sortDirection" name="sortDirection">
+                        <option value="">Ascendente</option>
+                        <option value="desc">Descendente</option>
+                    </select>
+                </Field>
+                <button type="submit">Buscar</button>
+            </form>
+
+            {error ? (
+                <p className="error" role="alert">
+                    {error.message}
+                </p>
+            ) : !page ? (
+                <p>Cargando…</p>
+            ) : (
+                <>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Id</th>
+                                <th>Nombre</th>
+                                <th>Categoría</th>
+                                <th>Precio</th>
+                                <th>Existencias</th>
+                                <th>Descontinuado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {page.items.map((product) => (
+                                <tr key={product.productId}>
+                                    <td>{product.productId}</td>
+                                    <td>{product.productName}</td>
+                                    <td>{product.categoryName}</td>
+                                    <td>{product.unitPrice?.toFixed(2)}</td>
+                                    <td>{product.unitsInStock}</td>
+                                    <td>{product.discontinued ? 'Sí' : 'No'}</td>
+                                    <td>
+                                        <Link
+                                            to={`/products/${product.productId}/edit`}
+                                            state={{ from: query }}
+                                            aria-label={`Editar ${product.productName}`}
+                                        >
+                                            Editar
+                                        </Link>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    {page.items.length === 0 && <p>No hay productos con esos criterios.</p>}
+                    <div className="pager">
+                        <button
+                            type="button"
+                            disabled={page.page <= 1}
+                            onClick={() => goTo(page.page - 1)}
+                        >
+                            Anterior
+                        </button>
+                        <span>
+                            Página {page.page} de {Math.max(page.totalPages, 1)} ({page.totalCount}{' '}
+                            productos)
+                        </span>
+                        <button
+                            type="button"
+                            disabled={page.page >= page.totalPages}
+                            onClick={() => goTo(page.page + 1)}
+                        >
+                            Siguiente
+                        </button>
+                    </div>
+                </>
+            )}
+        </>
+    );
+}

@@ -1,0 +1,54 @@
+import { http } from './http';
+
+export interface ProductInput {
+    productName: string;
+    categoryId: number;
+    quantityPerUnit: string | null;
+    unitPrice: number | null;
+    unitsInStock: number | null;
+    unitsOnOrder: number | null;
+    reorderLevel: number | null;
+    discontinued: boolean;
+}
+
+export interface Product {
+    productId: number;
+    productName: string;
+    categoryId: number | null;
+    categoryName: string | null;
+    categoryPicture: string | null;
+    quantityPerUnit: string | null;
+    unitPrice: number | null;
+    unitsInStock: number | null;
+    unitsOnOrder: number | null;
+    reorderLevel: number | null;
+    discontinued: boolean | null;
+}
+
+export interface ProductPage {
+    items: Product[];
+    page: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+}
+
+export async function listProducts(params: URLSearchParams, signal?: AbortSignal) {
+    const { data } = await http.get<ProductPage>('/products', { params, signal });
+    return data;
+}
+
+export async function getProduct(id: string, signal?: AbortSignal) {
+    const { data } = await http.get<Product>(`/products/${encodeURIComponent(id)}`, { signal });
+    return data;
+}
+
+export async function createProduct(product: ProductInput) {
+    const { data } = await http.post<Product>('/products', product);
+    return data;
+}
+
+export async function updateProduct(id: string, product: ProductInput) {
+    const { data } = await http.put<Product>(`/products/${encodeURIComponent(id)}`, product);
+    return data;
+}

@@ -1,0 +1,116 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { saveToken } from '../auth/tokenStorage';
+import { fakeApi } from '../test/fakeApi';
+import { fakeToken } from '../test/fakeToken';
+import { renderApp } from '../test/renderApp';
+
+const existing = {
+    productId: 7,
+    productName: 'Rack 42U',
+    categoryId: 2,
+    categoryName: 'CLOUD',
+    quantityPerUnit: '1 unidad',
+    unitPrice: 100.5,
+    unitsInStock: 4,
+    unitsOnOrder: 1,
+    reorderLevel: 2,
+    discontinued: true,
+};
+
+const emptyPage = { items: [], page: 1, totalPages: 0, totalCount: 0 };
+
+function api(write: [number, unknown?] = [201, existing]) {
+    return fakeApi((r) => {
+        if (r.method !== 'get') {
+            return write;
+        }
+        if (r.url === '/categories') {
+            return [200, [{ categoryId: 2, categoryName: 'CLOUD' }]];
+        }
+        if (r.url === '/products/7') {
+            return [200, existing];
+        }
+        return r.url === '/products'
+            ? [200, emptyPage]
+            : [404, { title: 'El producto no existe.' }];
+    });
+}
+
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+describe('ProductFormPage', () => {
+    beforeEach(() => saveToken(fakeToken()));
+
+    it('con campos inválidos no envía y muestra los mensajes', async () => {
+        const requests = api();
+        renderApp('/products/new');
+
+        await userEvent.type(await screen.findByLabelText('Precio'), '-5');
+        await save();
+
+        expect(screen.getByText('El nombre es obligatorio.')).toBeDefined();
+        expect(screen.getByText('La categoría es obligatoria.')).toBeDefined();
+        expect(screen.getByText('No puede ser negativo.')).toBeDefined();
+        expect(requests.filter((r) => r.method === 'post')).toHaveLength(0);
+    });
+
+    it('crea el producto y lo muestra en el listado', async () => {
+        const requests = api();
+        const router = renderApp('/products/new');
+
+        await userEvent.type(await screen.findByLabelText('Nombre'), 'Rack 42U');
+        await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'CLOUD');
+        await save();
+
+        await waitFor(() => expect(router.state.location.search).toBe('?search=Rack+42U'));
+        const post = requests.find((r) => r.method === 'post')!;
+        expect(JSON.parse(post.data)).toMatchObject({ productName: 'Rack 42U', categoryId: 2 });
+    });
+
+    it('carga los datos actuales, envía todos los campos y vuelve a la consulta', async () => {
+        const requests = api([200, existing]);
+        const router = renderApp('/products?search=rack');
+        await screen.findByText('No hay productos con esos criterios.');
+        await router.navigate('/products/7/edit', { state: { from: 'search=rack' } });
+
+        const name = await screen.findByLabelText('Nombre');
+        expect((name as HTMLInputElement).value).toBe('Rack 42U');
+        await userEvent.clear(screen.getByLabelText('Existencias'));
+        await userEvent.type(screen.getByLabelText('Existencias'), '9');
+        await save();
+
+        await waitFor(() => expect(router.state.location.pathname).toBe('/products'));
+        expect(router.state.location.search).toBe('?search=rack');
+        const put = requests.find((r) => r.method === 'put')!;
+        expect(put.url).toBe('/products/7');
+        expect(JSON.parse(put.data)).toEqual({
+            productName: 'Rack 42U',
+            categoryId: 2,
+            quantityPerUnit: '1 unidad',
+            unitPrice: 100.5,
+            unitsInStock: 9,
+            unitsOnOrder: 1,
+            reorderLevel: 2,
+            discontinued: true,
+        });
+    });
+
+    it('muestra junto al campo el error de la API', async () => {
+        api([400, { errors: { CategoryId: ['La categoría indicada no existe.'] } }]);
+        renderApp('/products/7/edit');
+
+        await screen.findByLabelText('Nombre');
+        await save();
+
+        expect((await screen.findAllByText('La categoría indicada no existe.')).length).toBe(2);
+    });
+
+    it('informa que el producto no existe', async () => {
+        api();
+        renderApp('/products/99/edit');
+
+        expect((await screen.findByRole('alert')).textContent).toBe('El producto no existe.');
+    });
+});
