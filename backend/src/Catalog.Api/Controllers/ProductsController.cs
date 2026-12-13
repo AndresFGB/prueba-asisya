@@ -23,6 +23,28 @@ public class ProductsController(ProductService products) : ControllerBase
             : CreatedAtAction(nameof(Get), new { id = product.ProductId }, product);
     }
 
+    /// <summary>Listado paginado con filtros, búsqueda y orden (R07F–R10F, R36F).</summary>
+    [HttpGet]
+    [AllowAnonymous]
+    [ProducesResponseType<PagedResponse<ProductResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResponse<ProductResponse>>> List(
+        [FromQuery] ProductListQuery query,
+        CancellationToken cancellationToken)
+    {
+        var page = await products.ListAsync(query, cancellationToken);
+
+        if (page is null)
+        {
+            ModelState.AddModelError(
+                nameof(ProductListQuery.PageSize),
+                "El tamaño de página supera el máximo configurado.");
+            return ValidationProblem(ModelState);
+        }
+
+        return page;
+    }
+
     /// <summary>Detalle del producto con la imagen de su categoría (R11F).</summary>
     [HttpGet("{id}")]
     [AllowAnonymous]

@@ -13,6 +13,7 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     [InlineData("post", "/categories", true, "201,400,401,409")]
     [InlineData("post", "/Category", true, "201,400,401,409")]
     [InlineData("get", "/categories", false, "200")]
+    [InlineData("get", "/products", false, "200,400")]
     [InlineData("post", "/products", true, "201,400,401")]
     [InlineData("get", "/products/{id}", false, "200,400,404")]
     [InlineData("put", "/products/{id}", true, "200,400,401,404")]
@@ -41,6 +42,56 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         }
     }
 
+    [Fact]
+    public async Task Product_list_documents_the_contract_parameters_and_response()
+    {
+        using var client = Factory.CreateClient();
+
+        using var document = JsonDocument.Parse(await client.GetStringAsync("/api/openapi/v1.json"));
+
+        var operation = document.RootElement.GetProperty("paths").GetProperty("/products").GetProperty("get");
+        var parameters = operation.GetProperty("parameters").EnumerateArray()
+            .ToDictionary(parameter => parameter.GetProperty("name").GetString()!);
+
+        Assert.Equal(
+            new[] { "categoryId", "maxPrice", "minPrice", "page", "pageSize", "search", "sortBy", "sortDirection" }
+                .OrderBy(name => name, StringComparer.Ordinal),
+            parameters.Keys.OrderBy(name => name, StringComparer.Ordinal));
+        Assert.All(parameters.Values, parameter => Assert.Equal("query", parameter.GetProperty("in").GetString()));
+
+        Assert.Equal(1, parameters["page"].GetProperty("schema").GetProperty("default").GetInt32());
+        Assert.Equal(20, parameters["pageSize"].GetProperty("schema").GetProperty("default").GetInt32());
+        Assert.Equal("asc", parameters["sortDirection"].GetProperty("schema").GetProperty("default").GetString());
+        foreach (var optional in new[] { "categoryId", "minPrice", "maxPrice", "search", "sortBy" })
+        {
+            Assert.False(parameters[optional].GetProperty("schema").TryGetProperty("default", out _));
+        }
+
+        Assert.Equal("integer", TypeOf(parameters["page"]));
+        Assert.Equal("integer", TypeOf(parameters["pageSize"]));
+        Assert.Equal("integer", TypeOf(parameters["categoryId"]));
+        Assert.Equal("number", TypeOf(parameters["minPrice"]));
+        Assert.Equal("number", TypeOf(parameters["maxPrice"]));
+        Assert.Equal("string", TypeOf(parameters["search"]));
+        Assert.Equal("string", TypeOf(parameters["sortBy"]));
+        Assert.Equal("string", TypeOf(parameters["sortDirection"]));
+
+        var response = operation.GetProperty("responses").GetProperty("200")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        var reference = response.GetProperty("$ref").GetString()!;
+        var schema = document.RootElement.GetProperty("components").GetProperty("schemas")
+            .GetProperty(reference[(reference.LastIndexOf('/') + 1)..]);
+
+        Assert.Equal(
+            new[] { "items", "page", "pageSize", "totalCount", "totalPages" }.OrderBy(name => name, StringComparer.Ordinal),
+            schema.GetProperty("properties").EnumerateObject().Select(property => property.Name)
+                .OrderBy(name => name, StringComparer.Ordinal));
+
+        var itemReference = schema.GetProperty("properties").GetProperty("items")
+            .GetProperty("items").GetProperty("$ref").GetString()!;
+        Assert.EndsWith("/ProductResponse", itemReference, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("/api/swagger/index.html")]
     [InlineData("/api/swagger/index.js")]
@@ -63,5 +114,13 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
 
         var server = document.RootElement.GetProperty("servers")[0].GetProperty("url").GetString()!;
         Assert.EndsWith("/api", server.TrimEnd('/'), StringComparison.Ordinal);
+    }
+
+    private static string TypeOf(JsonElement parameter)
+    {
+        var type = parameter.GetProperty("schema").GetProperty("type");
+        return type.ValueKind == JsonValueKind.Array
+            ? type.EnumerateArray().Select(value => value.GetString()!).First()
+            : type.GetString()!;
     }
 }

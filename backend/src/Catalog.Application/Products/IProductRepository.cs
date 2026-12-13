@@ -4,6 +4,9 @@ namespace Catalog.Application.Products;
 
 public interface IProductRepository
 {
+    /// <summary>Página del listado y total con los mismos filtros (R07F).</summary>
+    Task<ProductListResult> ListAsync(ProductListFilter filter, CancellationToken cancellationToken);
+
     /// <summary>Solo lectura, con la categoría cargada.</summary>
     Task<Product?> FindWithCategoryAsync(int productId, CancellationToken cancellationToken);
 

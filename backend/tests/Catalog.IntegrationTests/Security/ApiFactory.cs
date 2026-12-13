@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net.Http.Json;
 using Catalog.Application.Auth;
 using Catalog.IntegrationTests.Infrastructure;
@@ -22,6 +23,10 @@ public sealed class ApiFactory(string connectionString, string environment = "De
 
     public string SigningKey { get; } = TestSecrets.NewSecret();
 
+    public int MaxPageSize { get; init; } = 100;
+
+    public int CacheDurationSeconds { get; init; } = 30;
+
     public ProbeState Probe { get; } = new();
 
     public ConcurrentQueue<string> Logs { get; } = new();
@@ -43,6 +48,8 @@ public sealed class ApiFactory(string connectionString, string environment = "De
         builder.UseSetting("Admin:UserName", UserName);
         builder.UseSetting("Admin:Password", Password);
         builder.UseSetting("Cors:SpaOrigin", SpaOrigin);
+        builder.UseSetting("Pagination:MaxPageSize", MaxPageSize.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("Cache:DurationSeconds", CacheDurationSeconds.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("Logging:LogLevel:Default", "Trace");
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Trace");
 

@@ -24,7 +24,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         try
         {
-            _container = new PostgreSqlBuilder(Image).Build();
+            // Cada prueba crea su base con su propio pool; los pools inactivos viven minutos y el
+            // máximo por defecto (100) se agota con la suite completa.
+            _container = new PostgreSqlBuilder(Image)
+                .WithCommand("-c", "max_connections=500")
+                .Build();
             await _container.StartAsync();
         }
         catch (DockerUnavailableException exception)

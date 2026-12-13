@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 0.5  
+**Versión del documento:** 0.6  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -17,6 +17,7 @@
 | 0.3 | 12/12/2026 | Se separa el alcance en entrega 1 (lo que exige el enunciado y extras de bajo costo) y fase 2 (flujo de ventas con todas las tablas del modelo, auditoría y control de cargas). La generación masiva de la entrega 1 pasa a ser síncrona. Se dividen las pruebas unitarias (R12NF, Alta) y la cobertura (R41NF, Media). Se agregan supuestos sobre CategoryID, índices del modelo, entregas y generación síncrona, y filas faltantes en la cobertura del enunciado. |
 | 0.4 | 12/12/2026 | Se especifica el flujo de ventas de la fase 2 con todas las tablas del modelo (proveedores, clientes, empleados, transportadoras, órdenes y detalle): historias HU-14 a HU-20, requisitos R54F a R77F, R42NF a R44NF y R11I a R18I, modelo de dominio completo y diagramas de casos de uso de ventas y de estados de la orden. Se aclara el nivel de privilegios del cliente. Se agregan R45NF (aislamiento de registros fallidos dentro de un lote) y R46NF (trazabilidad de las interrupciones). La entrega 1 respeta el modelo completo de Products: crea la columna SupplierID y la tabla Suppliers (R11I, R17I); se corrige S-03. |
 | 0.5 | 12/12/2026 | El esquema conserva todas las columnas y la nulabilidad del modelo (S-19); las reglas más estrictas pasan a la API (S-15, S-23, R03I) y se completan proveedores, clientes, empleados y órdenes. La generación masiva de la entrega 1 es asíncrona en su versión básica (S-18, R05F, R06F, R09I, R26NF, R28F, R78F). Se precisan la imagen de las categorías (S-04, R02F), los nombres generados (R05I), los índices repetidos del modelo (S-16) y el tipo de CustomerID (S-22). El negocio es un proveedor de tecnología para empresas: se eliminan S-25 y R18I. La pantalla para crear y listar categorías pasa a la entrega 1 (R45F); editarlas y eliminarlas desde la SPA es R79F. S-17 se reformula como ciclo incremental. Producto y Categoría siguen las longitudes y la nulabilidad del modelo (ED-01, ED-02, R01I, R02I), y BulkLoadId pasa a la entrega 1 para contar los productos de cada carga. Se corrige la nulabilidad de ED-01: UnitPrice, UnitsInStock, UnitsOnOrder, ReorderLevel y Discontinued son opcionales en la base de datos, como en el modelo (solo ProductName está en negrita), con 0 o falso por defecto; se ajustan el criterio de R01I, la descripción de R04F (solo nombre y categoría obligatorios) y S-19. R08NF admite User Secrets en desarrollo, además de las variables de entorno. |
+| 0.6 | 12/12/2026 | Se fija el contrato de los parámetros de `GET /products` (nombres, tipos, valores por defecto y forma de la respuesta), que consumen la API y la SPA (R07F–R10F, R36F). Antes lo había decidido el diseño del bloque 05. |
 
 ## 1. Introducción
 
@@ -621,6 +622,21 @@ stateDiagram-v2
 - **Descripción:** El sistema debe asociar cada producto generado a una de las categorías SERVIDORES o CLOUD, previamente creadas mediante `POST /categories`.
 - **Razón:** La prueba exige asociar los productos a las categorías SERVIDORES y CLOUD (§2).
 - **Criterio de aceptación:** Tras la generación, la suma de los productos generados en SERVIDORES y CLOUD es igual a N y ninguno queda sin categoría; si falta alguna de las dos categorías, la solicitud responde 409 y no registra la carga.
+
+**Contrato de `GET /products` (entrega 1, versión 0.6).** Nombres, tipos y valores por defecto de los parámetros de consulta que usan la API, la especificación OpenAPI y la SPA. Cambiar un nombre es un cambio de contrato y se hace aquí primero.
+
+| Parámetro | Tipo | Por defecto | Reglas |
+|---|---|---|---|
+| `page` | entero | 1 | Mayor o igual que 1. |
+| `pageSize` | entero | 20 | Entre 1 y el máximo configurado (100 por defecto); mayor responde 400. |
+| `categoryId` | entero | sin filtro | Identificador de categoría; una inexistente responde 200 con lista vacía. |
+| `minPrice` | decimal | sin filtro | Mayor o igual que 0; inclusive. |
+| `maxPrice` | decimal | sin filtro | Mayor o igual que 0; inclusive; no puede ser menor que `minPrice`. |
+| `search` | texto | sin filtro | Hasta 40 caracteres, sin carácter nulo; sin distinguir mayúsculas; el texto vacío no filtra. |
+| `sortBy` | `name` o `price` | `id` | Lista cerrada; sin distinguir mayúsculas. |
+| `sortDirection` | `asc` o `desc` | `asc` | Aplica a `sortBy`. |
+
+La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCase. Cada elemento de `items` tiene la forma de `GET /products/{id}` (R11F). Un parámetro fuera de estas reglas responde 400 con Problem Details que indica el parámetro.
 
 #### R07F — Listar productos con paginación
 

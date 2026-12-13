@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 
@@ -21,6 +22,23 @@ public static class OpenApiRegistration
                     Scheme = "bearer",
                     BearerFormat = "JWT",
                 };
+                return Task.CompletedTask;
+            });
+
+            // El contrato del SRS 0.6 usa camelCase para los parámetros de consulta; el generador
+            // publica el nombre de la propiedad en C#. El enlace de consulta no distingue mayúsculas.
+            options.AddOperationTransformer((operation, _, _) =>
+            {
+                foreach (var parameter in operation.Parameters ?? [])
+                {
+                    if (parameter.In == ParameterLocation.Query
+                        && parameter is OpenApiParameter concrete
+                        && concrete.Name is { Length: > 0 } name)
+                    {
+                        concrete.Name = JsonNamingPolicy.CamelCase.ConvertName(name);
+                    }
+                }
+
                 return Task.CompletedTask;
             });
 

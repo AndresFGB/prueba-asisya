@@ -19,6 +19,7 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Catalog.Domain.Entities.Category", b =>
@@ -107,6 +108,11 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                     b.HasIndex("SupplierId");
 
                     b.HasIndex("UnitPrice");
+
+                    b.HasIndex(new[] { "ProductName" }, "IX_Products_ProductName_Trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "ProductName" }, "IX_Products_ProductName_Trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "ProductName" }, "IX_Products_ProductName_Trgm"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("Products", null, t =>
                         {

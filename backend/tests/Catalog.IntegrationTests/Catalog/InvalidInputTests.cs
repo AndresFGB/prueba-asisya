@@ -61,6 +61,30 @@ public class InvalidInputTests(PostgresFixture fixture) : CatalogApiTest(fixture
         AssertProblem(HttpStatusCode.BadRequest, await SendAsync(client, "POST", "/api/categories", body));
     }
 
+    [Theory]
+    [InlineData("?page=0")]
+    [InlineData("?page=-1")]
+    [InlineData("?page=abc")]
+    [InlineData("?pageSize=0")]
+    [InlineData("?pageSize=-1")]
+    [InlineData("?pageSize=abc")]
+    [InlineData("?pageSize=101")]
+    [InlineData("?minPrice=-1")]
+    [InlineData("?maxPrice=-1")]
+    [InlineData("?minPrice=abc")]
+    [InlineData("?minPrice=500&maxPrice=100")]
+    [InlineData("?search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("?search=a%00b")]
+    [InlineData("?sortBy=id")]
+    [InlineData("?sortBy=ProductName%3B%20DROP%20TABLE%20%22Products%22")]
+    [InlineData("?sortDirection=up")]
+    public async Task Invalid_list_parameters_answer_400(string query)
+    {
+        using var client = Factory.CreateClient();
+
+        AssertProblem(HttpStatusCode.BadRequest, await client.GetAsync($"/api/products{query}"));
+    }
+
     [Fact]
     public async Task Invalid_utf8_and_unsupported_content_types_are_client_errors()
     {

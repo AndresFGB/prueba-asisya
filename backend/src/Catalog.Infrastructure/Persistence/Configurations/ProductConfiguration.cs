@@ -51,5 +51,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Los índices de CategoryId y SupplierId los crea EF Core por convención para las FK.
         builder.HasIndex(product => product.ProductName);
         builder.HasIndex(product => product.UnitPrice);
+
+        // R10F, R39NF (AD-03): índice de trigramas para la búsqueda parcial con ILIKE.
+        // Es de otro tipo, así que no cuenta como índice repetido de ProductName (S-16).
+        builder.HasIndex(product => product.ProductName, "IX_Products_ProductName_Trgm")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
     }
 }

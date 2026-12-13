@@ -1,17 +1,21 @@
+using Catalog.Application.Caching;
 using Catalog.Application.Categories;
+using Catalog.Application.Options;
 using Catalog.Application.Products;
 using Catalog.Domain.Entities;
 using Moq;
+using OptionsFactory = Microsoft.Extensions.Options.Options;
 
 namespace Catalog.UnitTests.Catalog;
 
-/// <summary>Casos de uso de producto y su mapeo (R04F, R11F–R13F, R07NF).</summary>
+/// <summary>Casos de uso de producto, su mapeo y la caché (R04F, R11F–R13F, R36NF).</summary>
 public class ProductServiceTests
 {
     private static readonly Category Cloud = new() { CategoryId = 2, CategoryName = "CLOUD", Picture = "/c.webp" };
 
     private readonly Mock<IProductRepository> _products = new(MockBehavior.Strict);
     private readonly Mock<ICategoryRepository> _categories = new(MockBehavior.Strict);
+    private readonly Mock<ICatalogCache> _cache = new(MockBehavior.Strict);
 
     public ProductServiceTests()
     {
@@ -64,12 +68,27 @@ public class ProductServiceTests
     }
 
     [Fact]
+    public async Task Create_does_not_invalidate_any_cached_entry()
+    {
+        _products.Setup(repository => repository.AddAsync(It.IsAny<Product>(), CancellationToken.None))
+            .Returns(Task.CompletedTask);
+
+        await Service().CreateAsync(
+            new ProductRequest { ProductName = "VM", CategoryId = Cloud.CategoryId },
+            CancellationToken.None);
+
+        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Get_maps_the_product_with_its_category()
     {
         var product = Existing();
         product.Category = Cloud;
         _products.Setup(repository => repository.FindWithCategoryAsync(5, CancellationToken.None))
             .ReturnsAsync(product);
+        CacheMissing();
+        _cache.Setup(cache => cache.Set("product:5", It.IsAny<ProductResponse>()));
 
         var response = await Service().GetAsync(5, CancellationToken.None);
 
@@ -78,15 +97,37 @@ public class ProductServiceTests
         Assert.Equal("/c.webp", response.CategoryPicture);
         Assert.Equal(3, response.SupplierId);
         Assert.Equal(9.5m, response.UnitPrice);
+        _cache.Verify(cache => cache.Set("product:5", It.Is<ProductResponse>(cached => cached.ProductId == 5)));
     }
 
     [Fact]
-    public async Task Get_returns_null_for_an_unknown_product()
+    public async Task Get_returns_null_for_an_unknown_product_and_caches_nothing()
     {
         _products.Setup(repository => repository.FindWithCategoryAsync(5, CancellationToken.None))
             .ReturnsAsync((Product?)null);
+        CacheMissing();
 
         Assert.Null(await Service().GetAsync(5, CancellationToken.None));
+
+        _cache.Verify(cache => cache.Set(It.IsAny<string>(), It.IsAny<ProductResponse>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Get_serves_a_cached_product_without_querying_the_repository()
+    {
+        var cached = new ProductResponse { ProductId = 5, ProductName = "De la caché" };
+        _cache
+            .Setup(cache => cache.TryGet<ProductResponse>("product:5", out It.Ref<ProductResponse?>.IsAny))
+            .Returns((CacheLookup<ProductResponse>)((string _, out ProductResponse? found) =>
+            {
+                found = cached;
+                return true;
+            }));
+
+        var response = await Service().GetAsync(5, CancellationToken.None);
+
+        Assert.Same(cached, response);
+        _products.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -96,6 +137,7 @@ public class ProductServiceTests
         _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
             .ReturnsAsync(product);
         _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(true);
+        _cache.Setup(cache => cache.Remove("product:5"));
         var request = new ProductRequest
         {
             ProductName = "Nuevo",
@@ -119,6 +161,7 @@ public class ProductServiceTests
         Assert.Equal((short)2, response.UnitsOnOrder);
         Assert.Equal((short)3, response.ReorderLevel);
         Assert.True(response.Discontinued);
+        _cache.Verify(cache => cache.Remove("product:5"), Times.Once);
     }
 
     [Theory]
@@ -143,6 +186,7 @@ public class ProductServiceTests
         _products.Verify(
             repository => repository.TrySaveAsync(It.IsAny<Product>(), It.IsAny<CancellationToken>()),
             Times.Never);
+        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -159,6 +203,7 @@ public class ProductServiceTests
             CancellationToken.None);
 
         Assert.Equal(ProductUpdateStatus.ProductNotFound, result.Status);
+        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Never);
     }
 
     [Theory]
@@ -167,8 +212,13 @@ public class ProductServiceTests
     public async Task Delete_reports_whether_the_product_existed(bool existed)
     {
         _products.Setup(repository => repository.DeleteAsync(5, CancellationToken.None)).ReturnsAsync(existed);
+        if (existed)
+        {
+            _cache.Setup(cache => cache.Remove("product:5"));
+        }
 
         Assert.Equal(existed, await Service().DeleteAsync(5, CancellationToken.None));
+        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), existed ? Times.Once : Times.Never);
     }
 
     private static Product Existing() => new()
@@ -180,5 +230,18 @@ public class ProductServiceTests
         UnitPrice = 9.5m,
     };
 
-    private ProductService Service() => new(_products.Object, _categories.Object);
+    private void CacheMissing() =>
+        _cache
+            .Setup(cache => cache.TryGet<ProductResponse>("product:5", out It.Ref<ProductResponse?>.IsAny))
+            .Returns(false);
+
+    private ProductService Service() =>
+        new(
+            _products.Object,
+            _categories.Object,
+            _cache.Object,
+            OptionsFactory.Create(new PaginationOptions()));
+
+    private delegate bool CacheLookup<T>(string key, out T? value)
+        where T : class;
 }

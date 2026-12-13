@@ -1,0 +1,208 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Catalog.Application.Categories;
+using Catalog.Application.Products;
+using Catalog.IntegrationTests.Infrastructure;
+using Catalog.IntegrationTests.Security;
+using Npgsql;
+
+namespace Catalog.IntegrationTests.Catalog;
+
+/// <summary>Caché de detalle y categorías con expiración e invalidación (R36NF, AD-08, diseño D5).</summary>
+[Collection(PostgresCollection.Name)]
+public class CacheTests(PostgresFixture fixture) : CatalogApiTest(fixture)
+{
+    [Fact]
+    public async Task Product_detail_is_served_from_cache_before_expiring()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "SERVIDORES");
+        var product = await CreateProductAsync(admin, category.CategoryId, "Servidor original");
+        using var anonymous = Factory.CreateClient();
+        var url = $"/api/products/{product.ProductId}";
+
+        Assert.Equal("Servidor original", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+
+        await ExecuteAsync(
+            "UPDATE \"Products\" SET \"ProductName\" = @name WHERE \"ProductId\" = @id",
+            ("name", "Cambiado por SQL"),
+            ("id", product.ProductId));
+
+        Assert.Equal("Servidor original", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+        Assert.Equal(
+            "Cambiado por SQL",
+            await ScalarAsync<string>(
+                "SELECT \"ProductName\" FROM \"Products\" WHERE \"ProductId\" = @id",
+                ("id", product.ProductId)));
+        Assert.Contains(
+            Factory.Logs,
+            line => line.Contains($"Caché: acierto para product:{product.ProductId}.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Product_detail_is_read_again_after_the_configured_expiration()
+    {
+        await using var expiring = new ApiFactory(ConnectionString) { CacheDurationSeconds = 1 };
+        using var admin = expiring.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            (await expiring.LoginAsync(admin)).AccessToken);
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        var product = await CreateProductAsync(admin, category.CategoryId, "Antes");
+        using var anonymous = expiring.CreateClient();
+        var url = $"/api/products/{product.ProductId}";
+
+        Assert.Equal("Antes", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+
+        await ExecuteAsync(
+            "UPDATE \"Products\" SET \"ProductName\" = @name WHERE \"ProductId\" = @id",
+            ("name", "Después"),
+            ("id", product.ProductId));
+
+        Assert.Equal("Antes", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+
+        Assert.Equal("Después", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+    }
+
+    [Fact]
+    public async Task Unknown_product_is_not_cached_and_a_later_insert_is_visible()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        var product = await CreateProductAsync(admin, category.CategoryId, "Efímero");
+        await ExecuteAsync(
+            "DELETE FROM \"Products\" WHERE \"ProductId\" = @id",
+            ("id", product.ProductId));
+        using var anonymous = Factory.CreateClient();
+        var url = $"/api/products/{product.ProductId}";
+
+        AssertProblem(HttpStatusCode.NotFound, await anonymous.GetAsync(url));
+
+        await ExecuteAsync(
+            """
+            INSERT INTO "Products" ("ProductId", "ProductName", "CategoryId")
+            OVERRIDING SYSTEM VALUE
+            VALUES (@id, @name, @categoryId)
+            """,
+            ("id", product.ProductId),
+            ("name", "Resucitado"),
+            ("categoryId", category.CategoryId));
+
+        Assert.Equal("Resucitado", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+    }
+
+    [Fact]
+    public async Task Update_through_the_api_invalidates_the_cached_detail()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        var product = await CreateProductAsync(admin, category.CategoryId, "Antes");
+        var url = $"/api/products/{product.ProductId}";
+
+        Assert.Equal("Antes", (await admin.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+
+        var updated = await admin.PutAsJsonAsync(
+            url,
+            new ProductRequest { ProductName = "Actualizado", CategoryId = category.CategoryId });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+
+        Assert.Equal("Actualizado", (await admin.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+    }
+
+    [Fact]
+    public async Task Delete_through_the_api_invalidates_the_cached_detail()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        var product = await CreateProductAsync(admin, category.CategoryId, "Temporal");
+        var url = $"/api/products/{product.ProductId}";
+
+        Assert.Equal("Temporal", (await admin.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(url)).StatusCode);
+
+        AssertProblem(HttpStatusCode.NotFound, await admin.GetAsync(url));
+    }
+
+    [Fact]
+    public async Task Category_list_is_cached_and_creating_a_category_invalidates_it()
+    {
+        using var admin = await CreateAdminClientAsync();
+        await CreateCategoryAsync(admin, "CLOUD");
+
+        Assert.Single((await admin.GetFromJsonAsync<List<CategoryResponse>>("/api/categories"))!);
+
+        await ExecuteAsync(
+            "INSERT INTO \"Categories\" (\"CategoryName\") VALUES ('POR SQL')");
+
+        var cached = (await admin.GetFromJsonAsync<List<CategoryResponse>>("/api/categories"))!;
+        Assert.Single(cached);
+        Assert.DoesNotContain(cached, category => category.CategoryName == "POR SQL");
+        Assert.Contains(
+            Factory.Logs,
+            line => line.Contains("Caché: acierto para categories.", StringComparison.Ordinal));
+
+        await CreateCategoryAsync(admin, "NUEVA");
+
+        var refreshed = (await admin.GetFromJsonAsync<List<CategoryResponse>>("/api/categories"))!;
+        Assert.Equal(3, refreshed.Count);
+        Assert.Contains(refreshed, category => category.CategoryName == "POR SQL");
+        Assert.Contains(refreshed, category => category.CategoryName == "NUEVA");
+    }
+
+    [Fact]
+    public async Task Product_list_is_not_cached()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        using var anonymous = Factory.CreateClient();
+
+        Assert.Empty((await anonymous.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/products"))!.Items);
+
+        var product = await CreateProductAsync(admin, category.CategoryId, "Recién creado");
+
+        var page = (await anonymous.GetFromJsonAsync<PagedResponse<ProductResponse>>("/api/products"))!;
+        Assert.Equal(1, page.TotalCount);
+        Assert.Contains(page.Items, item => item.ProductId == product.ProductId);
+    }
+
+    private static async Task<ProductResponse> CreateProductAsync(
+        HttpClient client,
+        int categoryId,
+        string name)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/products",
+            new ProductRequest { ProductName = name, CategoryId = categoryId });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<ProductResponse>())!;
+    }
+
+    private async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
+}
