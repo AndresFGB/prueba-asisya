@@ -1,0 +1,44 @@
+# spa-productos Specification
+
+## Purpose
+
+Permitir que el administrador consulte, cree y edite productos desde el navegador con los datos y las reglas de la API.
+
+## Requirements
+
+### Requirement: Listado con búsqueda, filtros, orden y paginación
+La SPA SHALL mostrar el listado paginado de productos y permitir buscar, filtrar por categoría y rango de precio, ordenar y cambiar de página, mostrando lo que devuelve la API (R18F).
+
+#### Scenario: Cambiar un criterio
+- **WHEN** el administrador cambia la búsqueda, un filtro o el orden
+- **THEN** la tabla se actualiza con los resultados de la API desde la primera página
+
+#### Scenario: Paginar
+- **WHEN** el administrador pasa a otra página
+- **THEN** se muestran los productos de esa página con los mismos criterios
+
+#### Scenario: Error de la consulta
+- **WHEN** la API rechaza los criterios o no responde
+- **THEN** se muestra un mensaje de error
+
+### Requirement: Creación de productos validada
+La SPA SHALL ofrecer un formulario de creación que exija nombre y categoría, rechace precio y existencias negativos, y no envíe la solicitud mientras haya campos inválidos (R19F).
+
+#### Scenario: Campos inválidos
+- **WHEN** se envía el formulario sin nombre, sin categoría o con un valor negativo
+- **THEN** no se envía la solicitud y el mensaje aparece junto al campo
+
+#### Scenario: Producto válido
+- **WHEN** se envía un producto válido
+- **THEN** el producto se crea y aparece en el listado
+
+### Requirement: Edición de productos validada
+La SPA SHALL ofrecer un formulario de edición que cargue los datos actuales del producto y aplique las mismas validaciones que el de creación (R20F).
+
+#### Scenario: Cargar y guardar
+- **WHEN** el administrador edita un producto y guarda datos válidos
+- **THEN** el formulario partió de los datos actuales y el listado muestra los cambios
+
+#### Scenario: Datos inválidos
+- **WHEN** el administrador deja un campo inválido
+- **THEN** no se envía la solicitud y el mensaje aparece junto al campo
