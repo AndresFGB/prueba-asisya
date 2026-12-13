@@ -1,19 +1,48 @@
 # Catálogo de productos y categorías
 
-Prueba técnica «Desarrollador II»: una API REST en .NET 10, una SPA en React y una base de datos PostgreSQL para administrar un catálogo de productos con carga masiva.
+Prueba técnica «Desarrollador II»: una API REST en .NET 10, una SPA en React y una base de datos PostgreSQL para administrar un catálogo de productos con carga masiva y el flujo de ventas.
 
-## Qué incluye la entrega 1
+## Qué incluye
+
+**Iteración 1** (la «entrega 1» del SRS)
 
 - Inicio de sesión del administrador con JWT.
-- Categorías: crear y listar.
-- Productos: crear, consultar, actualizar y eliminar; listado con paginación, filtros, búsqueda y orden.
+- Categorías y productos, con listado paginado, filtros, búsqueda y orden.
 - Generación masiva de hasta 100.000 productos, asíncrona y con avance visible.
 - SPA para todo lo anterior.
 - Despliegue con un comando, API escalable en varias réplicas detrás de Nginx, pruebas y CI.
 
-De la fase 2 están los bloques 11 a 18. CSV: `POST /api/products/bulk-loads/import` (campo `file`, columnas obligatorias `ProductName` y `CategoryId`) importa con la misma cola y control que la generación, y `GET /api/products/export` descarga en flujo los productos con los filtros del listado; la SPA tiene ambos. Control de cargas: `GET /api/products/bulk-loads` las lista; `POST .../{id}/cancel` detiene una en curso, `POST .../{id}/retry` repite solo los lotes fallidos y `DELETE .../{id}?reason=` la deshace (los productos vendidos se descontinúan). Una carga interrumpida por una caída se reanuda sola a los 30 s (`BulkLoad:LeaseSeconds`), sin duplicados. Productos y categorías devuelven `version`, que sus `PUT` exigen (409 si el registro cambió); las categorías se editan y, si no tienen productos, se eliminan con `?reason=`. Auditoría: cada escritura de productos y categorías, cada carga y cada inicio de sesión quedan en `GET /api/audit` (filtros `action`, `entityType`, `from`, `to`) y en la pantalla «Auditoría»; eliminar un producto exige `?reason=`. Ventas en masa: `POST /api/orders/bulk-loads/generate` con `{ "count": N }` (requiere al menos un cliente); se sigue en `GET /api/products/bulk-loads/{id}`, que informa los fallidos y sus motivos. Reportes: `GET /api/reports/top-products` (`top`, `categoryId`, `supplierId`, `from`, `to`) y `GET /api/reports/sales-by-employee` (`from`, `to`), sin órdenes canceladas y con su pantalla en la SPA (100.000 líneas en una prueba: p95 de 57 ms y 205 ms). Las órdenes (`/api/orders`) se registran, listan, consultan, despachan (`/ship`) y cancelan (`/cancel`); registrar y cancelar mueven las existencias en una sola transacción, y un producto con ventas no se elimina. Además: proveedores (`/api/suppliers`) y clientes (`/api/customers`) para crear, listar y editar; empleados (`/api/employees`) y transportadoras (`/api/shippers`) sembrados para consultar; y proveedor opcional en los productos, con filtro `supplierId`. En la SPA hay pantallas de órdenes (registrar, filtrar, ver, despachar y cancelar), proveedores y clientes (crear, buscar y editar) y un selector de proveedor en el formulario de producto. Las rutas de ventas piden token.
+**Iteración 2** (la «fase 2» del SRS)
 
-El detalle está en la [especificación de requisitos](docs/SRS.md) (los 73 requisitos de la entrega 1), la [arquitectura](docs/ARQUITECTURA.md) y la [documentación de pruebas](docs/pruebas/README.md).
+| Área | API | Qué hace |
+|---|---|---|
+| Terceros | `/api/suppliers`, `/api/customers` | Crear, listar y editar proveedores y clientes |
+| | `/api/employees`, `/api/shippers` | Consultar empleados y transportadoras, sembrados al migrar |
+| Productos | `supplierId` | Proveedor opcional y filtro por proveedor |
+| Órdenes | `/api/orders`, `/{id}/ship`, `/{id}/cancel` | Registrar, filtrar, consultar, despachar y cancelar. Registrar y cancelar mueven las existencias en una sola transacción; un producto con ventas no se elimina |
+| Ventas en masa | `POST /api/orders/bulk-loads/generate` con `{ "count": N }` | Genera órdenes al azar (requiere al menos un cliente) y registra por qué falló cada una |
+| Reportes | `GET /api/reports/top-products`, `GET /api/reports/sales-by-employee` | Productos más vendidos y ventas por vendedor, sin órdenes canceladas. Filtros: `from`, `to` y, en el primero, `top`, `categoryId` y `supplierId` |
+| Auditoría | `GET /api/audit` | Quién, qué, cuándo, desde dónde y por qué de cada escritura de productos y categorías, cada carga y cada inicio de sesión. Filtros: `action`, `entityType`, `from`, `to`. El usuario de la API no puede modificarla |
+| Control de cargas | `GET /api/products/bulk-loads`, `POST .../{id}/cancel`, `POST .../{id}/retry`, `DELETE .../{id}?reason=` | Listar, cancelar, reintentar solo los lotes fallidos y deshacer (los productos vendidos se descontinúan). Una carga interrumpida se reanuda sola a los 30 s (`BulkLoad:LeaseSeconds`), sin duplicados |
+| CSV | `POST /api/products/bulk-loads/import` (campo `file`) | Importa con la misma cola y control que la generación. Columnas obligatorias: `ProductName` y `CategoryId` |
+| | `GET /api/products/export` | Descarga en flujo los productos con los filtros del listado |
+| Categorías | `PUT` y `DELETE /api/categories/{id}` | Editar, y eliminar las que no tienen productos |
+
+La SPA tiene pantallas para órdenes, proveedores, clientes, reportes, auditoría y cargas (con importación), además de exportar desde el listado. Todas las rutas de ventas, reportes, auditoría y cargas piden token.
+
+El detalle está en la [especificación de requisitos](docs/SRS.md) (142 requisitos), la [arquitectura](docs/ARQUITECTURA.md) y la [documentación de pruebas](docs/pruebas/README.md).
+
+## Cambios de contrato respecto de la iteración 1
+
+Un cliente escrito para la iteración 1 tiene que ajustar esto:
+
+| Operación | Ahora |
+|---|---|
+| `DELETE /api/products/{id}` | Exige `?reason=` (también al eliminar categorías y al deshacer cargas); sin motivo responde 400 |
+| `PUT /api/products/{id}` y `PUT /api/categories/{id}` | Exigen en el cuerpo la `version` que devuelve la consulta. Sin ella, 400; si el registro cambió, 409 |
+| `PUT /api/products/{id}` sin `supplierId` | **Borra el proveedor** del producto: `PUT` reemplaza todos los campos. Para conservarlo, reenvíe su `supplierId` |
+
+El `PUT` de productos admite además `?reason=` opcional, que queda en la auditoría.
 
 ## Requisitos previos
 
@@ -38,7 +67,7 @@ El primer arranque descarga las imágenes base, así que necesita internet.
    - Linux o macOS: `cp .env.example .env`
    - Windows (PowerShell): `Copy-Item .env.example .env`
 
-3. Editar `.env` y cambiar estos **tres valores**:
+3. Editar `.env` y cambiar estos **cuatro valores**, todos obligatorios:
 
    | Variable | Qué poner |
    |---|---|
@@ -173,6 +202,8 @@ npm run dev
 
 La SPA queda en <http://localhost:5173> y la API en <http://localhost:5092>.
 
+Si el puerto 5432 ya está en uso, defina `POSTGRES_PORT` en `.env` y use ese mismo puerto en la cadena de conexión. Para detener la base: `docker compose -f docker-compose.yml -f docker-compose.dev.yml down`.
+
 ## Pruebas
 
 Automatizadas (las mismas que corre el CI). Las de integración necesitan Docker en marcha. En Windows PowerShell 5.1, escriba `;` en lugar de `&&`.
@@ -221,4 +252,11 @@ docker run --rm -i --network catalog-pruebas_default -e BASE_URL=http://web graf
 
 En Git Bash, anteponga `MSYS_NO_PATHCONV=1`. Al terminar, `docker compose down -v` y `unset COMPOSE_PROJECT_NAME WEB_PORT`.
 
-Los resultados de la última ejecución están en el [informe de finalización](docs/pruebas/04-informe-finalizacion.md).
+## Documentación de pruebas
+
+Según ISO/IEC/IEEE 29119-3, en [`docs/pruebas`](docs/pruebas/README.md):
+
+- [Plan de pruebas](docs/pruebas/01-plan-de-pruebas.md)
+- [Especificación del diseño](docs/pruebas/02-especificacion-diseno.md), con las técnicas de la 29119-4
+- [Casos de prueba por requisito](docs/pruebas/03-casos-de-prueba.md)
+- [Informe de finalización](docs/pruebas/04-informe-finalizacion.md): resultados, cobertura, rendimiento y pendientes
