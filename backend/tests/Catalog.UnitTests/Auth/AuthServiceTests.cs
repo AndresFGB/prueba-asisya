@@ -1,5 +1,6 @@
 using Catalog.Application.Auth;
 using Catalog.Domain.Entities;
+using Catalog.UnitTests.Audit;
 using Moq;
 
 namespace Catalog.UnitTests.Auth;
@@ -9,10 +10,11 @@ public class AuthServiceTests
     private readonly Mock<IUserRepository> _users = new();
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ITokenIssuer> _tokens = new();
+    private readonly FakeAuditTrail _audit = new();
     private readonly User _admin = new() { UserId = 1, UserName = "admin", PasswordHash = "hash" };
 
     private AuthService CreateService(DecoyPasswordHash? decoy = null) =>
-        new(_users.Object, _hasher.Object, _tokens.Object, decoy ?? new DecoyPasswordHash(_hasher.Object));
+        new(_users.Object, _hasher.Object, _tokens.Object, decoy ?? new DecoyPasswordHash(_hasher.Object), _audit);
 
     private static LoginRequest Request(string userName = "admin") => new() { UserName = userName, Password = "clave" };
 
@@ -29,6 +31,8 @@ public class AuthServiceTests
         Assert.NotNull(response);
         Assert.Equal("token", response.AccessToken);
         Assert.Equal("Bearer", response.TokenType);
+        var draft = Assert.Single(_audit.Drafts);
+        Assert.Equal(((int?)1, (string?)null), (draft.UserId, draft.Failure));
         Assert.Equal(expiresAt, response.ExpiresAt);
     }
 
@@ -42,6 +46,9 @@ public class AuthServiceTests
 
         Assert.Null(response);
         _tokens.Verify(t => t.Issue(It.IsAny<User>()), Times.Never);
+        var draft = Assert.Single(_audit.Drafts);
+        Assert.Equal(("IniciarSesión", "admin", (int?)null), (draft.Action, draft.UserName, draft.UserId));
+        Assert.NotNull(draft.Failure);
     }
 
     [Fact]

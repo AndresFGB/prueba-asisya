@@ -11,7 +11,7 @@ Prueba técnica «Desarrollador II»: una API REST en .NET 10, una SPA en React 
 - SPA para todo lo anterior.
 - Despliegue con un comando, API escalable en varias réplicas detrás de Nginx, pruebas y CI.
 
-De la fase 2 están los bloques 11 a 14. Ventas en masa: `POST /api/orders/bulk-loads/generate` con `{ "count": N }` (requiere al menos un cliente); se sigue en `GET /api/products/bulk-loads/{id}`, que informa los fallidos y sus motivos. Reportes: `GET /api/reports/top-products` (`top`, `categoryId`, `supplierId`, `from`, `to`) y `GET /api/reports/sales-by-employee` (`from`, `to`), sin órdenes canceladas y con su pantalla en la SPA (100.000 líneas en una prueba: p95 de 57 ms y 205 ms). Las órdenes (`/api/orders`) se registran, listan, consultan, despachan (`/ship`) y cancelan (`/cancel`); registrar y cancelar mueven las existencias en una sola transacción, y un producto con ventas no se elimina. Además: proveedores (`/api/suppliers`) y clientes (`/api/customers`) para crear, listar y editar; empleados (`/api/employees`) y transportadoras (`/api/shippers`) sembrados para consultar; y proveedor opcional en los productos, con filtro `supplierId`. En la SPA hay pantallas de órdenes (registrar, filtrar, ver, despachar y cancelar), proveedores y clientes (crear, buscar y editar) y un selector de proveedor en el formulario de producto. Las rutas de ventas piden token.
+De la fase 2 están los bloques 11 a 15. Auditoría: cada escritura de productos y categorías, cada carga y cada inicio de sesión quedan en `GET /api/audit` (filtros `action`, `entityType`, `from`, `to`) y en la pantalla «Auditoría»; eliminar un producto exige `?reason=`. Ventas en masa: `POST /api/orders/bulk-loads/generate` con `{ "count": N }` (requiere al menos un cliente); se sigue en `GET /api/products/bulk-loads/{id}`, que informa los fallidos y sus motivos. Reportes: `GET /api/reports/top-products` (`top`, `categoryId`, `supplierId`, `from`, `to`) y `GET /api/reports/sales-by-employee` (`from`, `to`), sin órdenes canceladas y con su pantalla en la SPA (100.000 líneas en una prueba: p95 de 57 ms y 205 ms). Las órdenes (`/api/orders`) se registran, listan, consultan, despachan (`/ship`) y cancelan (`/cancel`); registrar y cancelar mueven las existencias en una sola transacción, y un producto con ventas no se elimina. Además: proveedores (`/api/suppliers`) y clientes (`/api/customers`) para crear, listar y editar; empleados (`/api/employees`) y transportadoras (`/api/shippers`) sembrados para consultar; y proveedor opcional en los productos, con filtro `supplierId`. En la SPA hay pantallas de órdenes (registrar, filtrar, ver, despachar y cancelar), proveedores y clientes (crear, buscar y editar) y un selector de proveedor en el formulario de producto. Las rutas de ventas piden token.
 
 El detalle está en la [especificación de requisitos](docs/SRS.md) (los 73 requisitos de la entrega 1), la [arquitectura](docs/ARQUITECTURA.md) y la [documentación de pruebas](docs/pruebas/README.md).
 
@@ -43,6 +43,7 @@ El primer arranque descarga las imágenes base, así que necesita internet.
    | Variable | Qué poner |
    |---|---|
    | `POSTGRES_PASSWORD` | Contraseña de la base, sin `;` ni `$` |
+   | `POSTGRES_APP_PASSWORD` | Contraseña del usuario de la API, sin `;` ni `$` |
    | `Jwt__SigningKey` | Texto aleatorio de 32 bytes o más (por ejemplo, `openssl rand -base64 48`) |
    | `Admin__Password` | Contraseña del administrador, de 8 a 128 caracteres |
 
@@ -73,7 +74,9 @@ Todas se leen de `.env` (plantilla: [`.env.example`](.env.example)).
 | Variable | Valor por defecto | Para qué |
 |---|---|---|
 | `POSTGRES_USER`, `POSTGRES_DB` | `catalog` | Usuario y base de datos |
-| `POSTGRES_PASSWORD` | obligatoria | Contraseña de la base |
+| `POSTGRES_PASSWORD` | obligatoria | Contraseña del dueño de la base, que usa `migrate` |
+| `POSTGRES_APP_USER` | `catalog_app` | Usuario de la API: no puede modificar ni borrar la auditoría |
+| `POSTGRES_APP_PASSWORD` | obligatoria | Contraseña de ese usuario |
 | `Jwt__SigningKey` | obligatoria | Firma de los tokens |
 | `Admin__UserName` | `admin` | Administrador que se crea si no hay usuarios |
 | `Admin__Password` | obligatoria | Su contraseña |

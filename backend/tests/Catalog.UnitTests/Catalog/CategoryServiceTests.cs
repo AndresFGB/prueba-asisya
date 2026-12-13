@@ -1,6 +1,7 @@
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Domain.Entities;
+using Catalog.UnitTests.Audit;
 using Moq;
 
 namespace Catalog.UnitTests.Catalog;
@@ -96,7 +97,7 @@ public class CategoryServiceTests
                 out It.Ref<IReadOnlyList<CategoryResponse>?>.IsAny))
             .Returns(false);
 
-    private CategoryService Service() => new(_categories.Object, _cache.Object);
+    private CategoryService Service() => new(_categories.Object, _cache.Object, new FakeAuditTrail());
 
     private delegate bool CacheLookup<T>(string key, out T? value)
         where T : class;

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Catalog.Application.Audit;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Domain.Entities;
@@ -11,45 +13,37 @@ public sealed class BulkLoadService(
     ICategoryRepository categories,
     IOrderBulkLoadStore orderStore,
     IOptions<BulkLoadOptions> options,
-    TimeProvider clock)
+    TimeProvider clock,
+    IAuditTrail audit)
 {
-    public async Task<BulkLoadRequestResult> RequestAsync(
+    public Task<BulkLoadRequestResult> RequestAsync(
         GenerateBulkLoadRequest request,
         int requestedBy,
-        CancellationToken ct)
-    {
-        if (request.Count > options.Value.MaxProducts)
-        {
-            return new(BulkLoadRequestStatus.CountAboveMaximum);
-        }
-
-        if (await categories.FindByNameAsync(BulkLoadCategories.ServersName, ct) is null
-            || await categories.FindByNameAsync(BulkLoadCategories.CloudName, ct) is null)
-        {
-            return new(BulkLoadRequestStatus.MissingCategories);
-        }
-
-        return await AddAsync(request, requestedBy, BulkLoadTarget.Productos, ct);
-    }
+        CancellationToken ct) =>
+        AuditedAsync(
+            request,
+            requestedBy,
+            BulkLoadTarget.Productos,
+            async token =>
+                await categories.FindByNameAsync(BulkLoadCategories.ServersName, token) is null
+                || await categories.FindByNameAsync(BulkLoadCategories.CloudName, token) is null
+                    ? BulkLoadRequestStatus.MissingCategories
+                    : BulkLoadRequestStatus.Accepted,
+            ct);
 
     /// <summary>Registra una generación de órdenes (R71F).</summary>
-    public async Task<BulkLoadRequestResult> RequestOrdersAsync(
+    public Task<BulkLoadRequestResult> RequestOrdersAsync(
         GenerateBulkLoadRequest request,
         int requestedBy,
-        CancellationToken ct)
-    {
-        if (request.Count > options.Value.MaxProducts)
-        {
-            return new(BulkLoadRequestStatus.CountAboveMaximum);
-        }
-
-        if (!await orderStore.HasSeedDataAsync(ct))
-        {
-            return new(BulkLoadRequestStatus.MissingSalesData);
-        }
-
-        return await AddAsync(request, requestedBy, BulkLoadTarget.Ordenes, ct);
-    }
+        CancellationToken ct) =>
+        AuditedAsync(
+            request,
+            requestedBy,
+            BulkLoadTarget.Ordenes,
+            async token => await orderStore.HasSeedDataAsync(token)
+                ? BulkLoadRequestStatus.Accepted
+                : BulkLoadRequestStatus.MissingSalesData,
+            ct);
 
     public async Task<BulkLoadResponse?> GetAsync(int id, CancellationToken ct)
     {
@@ -63,21 +57,49 @@ public sealed class BulkLoadService(
         return load.ToResponse(errors);
     }
 
-    private async Task<BulkLoadRequestResult> AddAsync(
+    /// <summary>Un evento por solicitud, no por registro generado (R22F).</summary>
+    private Task<BulkLoadRequestResult> AuditedAsync(
         GenerateBulkLoadRequest request,
         int requestedBy,
         BulkLoadTarget target,
+        Func<CancellationToken, Task<BulkLoadRequestStatus>> check,
         CancellationToken ct)
     {
-        var load = BulkLoad.Request(
-            requestedBy,
-            request.Count!.Value,
-            options.Value.BatchSize,
-            clock.GetUtcNow().UtcDateTime,
-            target);
+        var draft = new AuditDraft(AuditActions.Generate, AuditEntities.BulkLoad);
 
-        await loads.AddAsync(load, ct);
+        return audit.RunAsync(
+            draft,
+            async token =>
+            {
+                var status = request.Count > options.Value.MaxProducts
+                    ? BulkLoadRequestStatus.CountAboveMaximum
+                    : await check(token);
 
-        return new(BulkLoadRequestStatus.Accepted, load.ToResponse());
+                if (status != BulkLoadRequestStatus.Accepted)
+                {
+                    draft.Failure = status switch
+                    {
+                        BulkLoadRequestStatus.CountAboveMaximum => "La cantidad supera el máximo configurado.",
+                        BulkLoadRequestStatus.MissingCategories => "Faltan las categorías obligatorias.",
+                        _ => "Faltan clientes, vendedores o productos.",
+                    };
+                    return new BulkLoadRequestResult(status);
+                }
+
+                var load = BulkLoad.Request(
+                    requestedBy,
+                    request.Count!.Value,
+                    options.Value.BatchSize,
+                    clock.GetUtcNow().UtcDateTime,
+                    target);
+
+                await loads.AddAsync(load, token);
+
+                draft.EntityId = load.BulkLoadId.ToString(CultureInfo.InvariantCulture);
+                draft.NewValues = new { Target = target.ToString(), load.Requested };
+
+                return new(BulkLoadRequestStatus.Accepted, load.ToResponse());
+            },
+            ct);
     }
 }

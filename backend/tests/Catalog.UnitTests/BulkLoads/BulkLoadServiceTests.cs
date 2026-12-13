@@ -2,6 +2,7 @@ using Catalog.Application.BulkLoads;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Domain.Entities;
+using Catalog.UnitTests.Audit;
 using Microsoft.Extensions.Options;
 using Moq;
 
@@ -151,7 +152,8 @@ public class BulkLoadServiceTests
             _categories.Object,
             _orderStore.Object,
             Microsoft.Extensions.Options.Options.Create(new BulkLoadOptions()),
-            _clock.Object);
+            _clock.Object,
+            new FakeAuditTrail());
 
     private void SetupCategories()
     {

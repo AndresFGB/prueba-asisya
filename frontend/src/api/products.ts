@@ -55,3 +55,7 @@ export async function updateProduct(id: string, product: ProductInput) {
     const { data } = await http.put<Product>(`/products/${encodeURIComponent(id)}`, product);
     return data;
 }
+
+export async function deleteProduct(id: number, reason: string) {
+    await http.delete(`/products/${id}`, { params: { reason } });
+}

@@ -36,6 +36,7 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     [InlineData("post", "/products/bulk-loads/generate", true, "202,400,401,409")]
     [InlineData("post", "/Product", true, "202,400,401,409")]
     [InlineData("get", "/products/bulk-loads/{id}", true, "200,400,401,404")]
+    [InlineData("get", "/audit", true, "200,400,401")]
     [InlineData("post", "/orders/bulk-loads/generate", true, "202,400,401,409")]
     [InlineData("get", "/reports/top-products", true, "200,400,401")]
     [InlineData("get", "/reports/sales-by-employee", true, "200,400,401")]

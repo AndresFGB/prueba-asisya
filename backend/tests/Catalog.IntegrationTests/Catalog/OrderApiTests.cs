@@ -194,7 +194,7 @@ public class OrderApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         var product = await shop.ProductAsync(price: 1m, stock: 5);
         var order = await shop.PlaceAsync(Line(product, 1));
 
-        var response = await shop.Client.DeleteAsync($"/api/products/{product}");
+        var response = await shop.Client.DeleteAsync($"/api/products/{product}?reason=prueba");
 
         AssertProblem(HttpStatusCode.Conflict, response);
         Assert.Contains("descontinuado", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);

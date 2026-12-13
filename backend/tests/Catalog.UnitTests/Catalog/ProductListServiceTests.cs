@@ -1,9 +1,11 @@
+using Catalog.Application.Audit;
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Application.Products;
 using Catalog.Application.Suppliers;
 using Catalog.Domain.Entities;
+using Catalog.UnitTests.Audit;
 using Moq;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
 
@@ -112,5 +114,8 @@ public class ProductListServiceTests
             _categories.Object,
             _suppliers.Object,
             new Mock<ICatalogCache>(MockBehavior.Strict).Object,
-            OptionsFactory.Create(new PaginationOptions { MaxPageSize = maxPageSize }));
+            OptionsFactory.Create(new PaginationOptions { MaxPageSize = maxPageSize }),
+            new FakeAuditTrail(),
+            new Mock<IAuditContext>().Object,
+            TimeProvider.System);
 }

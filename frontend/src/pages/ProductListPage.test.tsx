@@ -66,6 +66,32 @@ describe('ProductListPage', () => {
         expect((screen.getByLabelText('Buscar por nombre') as HTMLInputElement).value).toBe('rack');
     });
 
+    it('elimina solo con motivo y vuelve a cargar el listado', async () => {
+        let items = [{ productId: 4, productName: 'Servidor' }];
+        const requests = fakeApi((r) => {
+            if (r.method === 'delete') {
+                items = [];
+                return [204];
+            }
+            return r.url === '/categories'
+                ? [200, []]
+                : [200, { items, page: 1, totalPages: 1, totalCount: items.length }];
+        });
+        renderApp('/products');
+
+        await userEvent.click(await screen.findByRole('button', { name: 'Eliminar Servidor' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+        expect((await screen.findByRole('alert')).textContent).toContain('motivo');
+        expect(requests.some((r) => r.method === 'delete')).toBe(false);
+
+        await userEvent.type(screen.getByLabelText('Motivo'), 'obsoleto');
+        await userEvent.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+        expect(await screen.findByText('No hay productos con esos criterios.')).toBeDefined();
+        const sent = requests.find((r) => r.method === 'delete')!;
+        expect([sent.url, sent.params]).toEqual(['/products/4', { reason: 'obsoleto' }]);
+    });
+
     it('informa el error de la API', async () => {
         fakeApi((r) =>
             r.url === '/categories'

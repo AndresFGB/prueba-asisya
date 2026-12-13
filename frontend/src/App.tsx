@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { AppLayout } from './components/AppLayout';
+import { AuditPage } from './pages/AuditPage';
 import { BulkLoadPage } from './pages/BulkLoadPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CompaniesPage } from './pages/CompaniesPage';
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
                     { path: '/orders/new', element: <OrderFormPage /> },
                     { path: '/orders/:id', element: <OrderDetailPage /> },
                     { path: '/reports', element: <ReportsPage /> },
+                    { path: '/audit', element: <AuditPage /> },
                     { path: '/bulk-loads', element: <BulkLoadPage /> },
                     { path: '/bulk-loads/:id', element: <BulkLoadPage /> },
                 ],

@@ -110,7 +110,7 @@ public class InvalidInputTests(PostgresFixture fixture) : CatalogApiTest(fixture
         using var client = await CreateAdminClientAsync();
 
         AssertProblem(expected, await client.GetAsync($"/api/products/{id}"));
-        AssertProblem(expected, await client.DeleteAsync($"/api/products/{id}"));
+        AssertProblem(expected, await client.DeleteAsync($"/api/products/{id}?reason=prueba"));
     }
 
     [Fact]

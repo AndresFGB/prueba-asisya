@@ -28,7 +28,6 @@ public class SchemaIndexesTests(PostgresFixture fixture)
         ("Orders", "ShipPostalCode", false),
         ("Orders", "ShipVia", false),
         ("Orders", "ShippedDate", false),
-        ("Products", "BulkLoadId", false),
         ("Products", "CategoryId", false),
         ("Products", "ProductName", false),
         ("Products", "SupplierId", false),
@@ -52,6 +51,8 @@ public class SchemaIndexesTests(PostgresFixture fixture)
             WHERE n.nspname = 'public'
               AND NOT ix.indisprimary
               AND am.amname = 'btree'
+              -- Posición única dentro de la carga (R08I): no es un índice del modelo.
+              AND i.relname <> 'IX_Products_BulkLoadId_LoadPosition'
               AND t.relname IN ('Products', 'Categories', 'Suppliers', 'Users', 'Customers', 'Employees', 'Orders', 'OrderDetails')
             """;
 

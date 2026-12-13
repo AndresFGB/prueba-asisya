@@ -15,7 +15,8 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
     private const string CopySql = """
         COPY "Products"
             ("ProductName","CategoryId","QuantityPerUnit","UnitPrice",
-             "UnitsInStock","UnitsOnOrder","ReorderLevel","Discontinued","BulkLoadId")
+             "UnitsInStock","UnitsOnOrder","ReorderLevel","Discontinued","BulkLoadId",
+             "LoadPosition","CreatedBy","CreatedAt")
         FROM STDIN (FORMAT BINARY)
         """;
 
@@ -55,6 +56,9 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
                 await importer.WriteAsync(product.ReorderLevel!.Value, NpgsqlDbType.Smallint, ct);
                 await importer.WriteAsync(product.Discontinued!.Value, NpgsqlDbType.Boolean, ct);
                 await importer.WriteAsync(product.BulkLoadId!.Value, NpgsqlDbType.Integer, ct);
+                await WriteNullableAsync(importer, product.LoadPosition, NpgsqlDbType.Integer, ct);
+                await WriteNullableAsync(importer, product.CreatedBy, NpgsqlDbType.Integer, ct);
+                await WriteNullableAsync(importer, product.CreatedAt, NpgsqlDbType.TimestampTz, ct);
             }
 
             await importer.CompleteAsync(ct);
@@ -71,6 +75,14 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
 
         await transaction.CommitAsync(ct);
     }
+
+    private static Task WriteNullableAsync<T>(
+        NpgsqlBinaryImporter importer,
+        T? value,
+        NpgsqlDbType type,
+        CancellationToken ct)
+        where T : struct =>
+        value is { } present ? importer.WriteAsync(present, type, ct) : importer.WriteNullAsync(ct);
 
     public async Task CompleteAsync(int bulkLoadId, DateTime nowUtc, CancellationToken ct) =>
         await context.Database.ExecuteSqlInterpolatedAsync(

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Catalog.Application.Validation;
 
 /// <summary>PostgreSQL no admite el carácter nulo en un texto: sin esta regla sería un 500 (R31NF).</summary>
-[AttributeUsage(AttributeTargets.Property)]
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class NoNullCharacterAttribute : ValidationAttribute
 {
     public NoNullCharacterAttribute()

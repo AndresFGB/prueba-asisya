@@ -34,6 +34,13 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(product => product.ReorderLevel).HasDefaultValue((short)0);
         builder.Property(product => product.Discontinued).HasDefaultValue(false);
 
+        // R08I (ED-01). xmin es de PostgreSQL: no se crea ni se escribe.
+        builder.Property(product => product.Version)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate();
+        builder.HasIndex(product => new { product.BulkLoadId, product.LoadPosition }).IsUnique();
+
         // Llaves foráneas opcionales; la base nunca deja referencias rotas (diseño D6).
         builder.HasOne(product => product.Category)
             .WithMany(category => category.Products)

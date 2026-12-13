@@ -1,4 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 using Catalog.Application.Products;
+using Catalog.Application.Validation;
+using Catalog.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -69,9 +72,10 @@ public class ProductsController(ProductService products) : ControllerBase
     public async Task<ActionResult<ProductResponse>> Update(
         int id,
         ProductRequest request,
+        [FromQuery, StringLength(AuditLog.ReasonMaxLength), NoNullCharacter] string? reason,
         CancellationToken cancellationToken)
     {
-        var result = await products.UpdateAsync(id, request, cancellationToken);
+        var result = await products.UpdateAsync(id, request, reason, cancellationToken);
 
         return result.Status switch
         {
@@ -82,14 +86,17 @@ public class ProductsController(ProductService products) : ControllerBase
         };
     }
 
-    /// <summary>Elimina el producto (R13F), salvo que tenga ventas (R72F).</summary>
+    /// <summary>Elimina el producto (R13F), con motivo (R25F), salvo que tenga ventas (R72F).</summary>
     [HttpDelete("{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken) =>
-        await products.DeleteAsync(id, cancellationToken) switch
+    public async Task<IActionResult> Delete(
+        int id,
+        [FromQuery, Required, StringLength(AuditLog.ReasonMaxLength), NoNullCharacter] string reason,
+        CancellationToken cancellationToken) =>
+        await products.DeleteAsync(id, reason, cancellationToken) switch
         {
             ProductDeleteStatus.Deleted => NoContent(),
             ProductDeleteStatus.HasSales => Problem(

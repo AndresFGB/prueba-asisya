@@ -16,7 +16,20 @@ public static class DatabaseInitializer
     {
         await using var scope = services.CreateAsyncScope();
 
-        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync(cancellationToken);
+        var context = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        await context.Database.MigrateAsync(cancellationToken);
+
+        // R28NF: las réplicas se conectan con este usuario, no con el dueño.
+        var configuration = scope.ServiceProvider.GetService<IConfiguration>();
+        if (configuration?["Database:AppUser"] is { Length: > 0 } appUser)
+        {
+            await AppDatabaseRole.EnsureAsync(
+                context,
+                appUser,
+                configuration["Database:AppPassword"] ?? string.Empty,
+                cancellationToken);
+        }
+
         await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync(cancellationToken);
     }
 }

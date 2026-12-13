@@ -32,6 +32,16 @@ public sealed class BulkLoadProcessor(
             {
                 var size = Math.Min(load.BatchSize, load.Requested - i * load.BatchSize);
                 var products = generator.Generate(size, load.BulkLoadId, bulkLoadCategories);
+
+                // Autoría y posición: el lote no deja un evento por producto (R08I, R22F).
+                var createdAt = clock.GetUtcNow().UtcDateTime;
+                for (var position = 0; position < products.Count; position++)
+                {
+                    products[position].CreatedBy = load.RequestedBy;
+                    products[position].CreatedAt = createdAt;
+                    products[position].LoadPosition = i * load.BatchSize + position + 1;
+                }
+
                 await writer.WriteBatchAsync(load.BulkLoadId, products, ct);
             }
 

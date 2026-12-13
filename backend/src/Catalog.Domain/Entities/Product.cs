@@ -42,4 +42,19 @@ public class Product
     public int? BulkLoadId { get; set; }
 
     public BulkLoad? BulkLoad { get; set; }
+
+    /// <summary>Posición dentro de su carga, desde 1; única junto con <see cref="BulkLoadId"/> (R08I).</summary>
+    public int? LoadPosition { get; set; }
+
+    /// <summary>Quién lo creó; vacío en filas anteriores a la auditoría.</summary>
+    public int? CreatedBy { get; set; }
+
+    public DateTime? CreatedAt { get; set; }
+
+    public int? UpdatedBy { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>La columna de sistema <c>xmin</c>: cambia con cada escritura de la fila.</summary>
+    public uint Version { get; set; }
 }

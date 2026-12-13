@@ -2,7 +2,6 @@
 name: catalog
 
 x-api-environment: &api-environment
-  ConnectionStrings__Catalog: Host=db;Port=5432;Database=${POSTGRES_DB:-catalog};Username=${POSTGRES_USER:-catalog};Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env (vea .env.example)}
   Jwt__SigningKey: ${Jwt__SigningKey:?Defina Jwt__SigningKey en .env (vea .env.example)}
   Admin__UserName: ${Admin__UserName:-admin}
   Admin__Password: ${Admin__Password:?Defina Admin__Password en .env (vea .env.example)}
@@ -33,7 +32,12 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     command: ["migrate"]
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      # Dueño del esquema: migra y crea el usuario restringido de las réplicas (R28NF).
+      ConnectionStrings__Catalog: Host=db;Port=5432;Database=${POSTGRES_DB:-catalog};Username=${POSTGRES_USER:-catalog};Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env (vea .env.example)}
+      Database__AppUser: ${POSTGRES_APP_USER:-catalog_app}
+      Database__AppPassword: ${POSTGRES_APP_PASSWORD:?Defina POSTGRES_APP_PASSWORD en .env (vea .env.example)}
     depends_on:
       db:
         condition: service_healthy
@@ -45,6 +49,8 @@ services:
     restart: unless-stopped
     environment:
       <<: *api-environment
+      # En la auditoría solo puede insertar y consultar (R28NF).
+      ConnectionStrings__Catalog: Host=db;Port=5432;Database=${POSTGRES_DB:-catalog};Username=${POSTGRES_APP_USER:-catalog_app};Password=${POSTGRES_APP_PASSWORD:?Defina POSTGRES_APP_PASSWORD en .env (vea .env.example)}
       ForwardedHeaders__TrustAllProxies: "true"
     depends_on:
       migrate:

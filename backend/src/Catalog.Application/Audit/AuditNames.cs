@@ -1,0 +1,25 @@
+namespace Catalog.Application.Audit;
+
+/// <summary>Acciones de ED-04.</summary>
+public static class AuditActions
+{
+    public const string Create = "Crear";
+    public const string Update = "Actualizar";
+    public const string Delete = "Eliminar";
+    public const string Generate = "Generar";
+    public const string Login = "IniciarSesión";
+
+    public static readonly string[] All =
+        [Create, Update, Delete, Generate, "Importar", "Cancelar", "Reintentar", "Deshacer", Login];
+}
+
+/// <summary>Tipos de entidad de ED-04.</summary>
+public static class AuditEntities
+{
+    public const string Product = "Producto";
+    public const string Category = "Categoría";
+    public const string BulkLoad = "Carga";
+    public const string Session = "Sesión";
+
+    public static readonly string[] All = [Product, Category, BulkLoad, Session];
+}

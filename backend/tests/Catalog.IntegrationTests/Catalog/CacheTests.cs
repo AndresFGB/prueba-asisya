@@ -121,7 +121,7 @@ public class CacheTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         var url = $"/api/products/{product.ProductId}";
 
         Assert.Equal("Temporal", (await admin.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{url}?reason=prueba")).StatusCode);
 
         AssertProblem(HttpStatusCode.NotFound, await admin.GetAsync(url));
     }

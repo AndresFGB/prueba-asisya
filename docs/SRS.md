@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 1.0  
+**Versión del documento:** 1.1  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -22,6 +22,7 @@
 | 0.8 | 12/12/2026 | Se aclara que el arranque con Docker Compose tiene un único paso previo, copiar `.env.example` a `.env`, porque los secretos no se versionan (R14NF, R08NF). |
 | 0.9 | 12/12/2026 | La carga por lotes debe ser al menos 5 veces (antes 10) más rápida que la inserción uno por uno: en el runner de integración continua la razón medida no alcanzaba 10 (R01NF). |
 | 1.0 | 13/12/2026 | La carga masiva guarda su destino (Target: Productos u Ordenes) para que la generación de ventas reutilice cola, seguimiento y errores; se consulta en `GET /products/bulk-loads/{id}` (R71F, ED-05). |
+| 1.1 | 13/12/2026 | El motivo de R25F y R26F viaja en el parámetro `reason` de la consulta (hasta 200 caracteres), y CreatedBy y CreatedAt admiten vacío en los productos anteriores a la fase 2 (ED-01). |
 
 ## 1. Introducción
 
@@ -246,8 +247,8 @@ Artículo del catálogo que se expone a clientes y procesos internos. Existe par
 | Discontinued | bool? | Indica si el producto ya no se vende; opcional, como en el modelo, con falso por defecto. |
 | SupplierId | int? | Proveedor del producto; opcional, como en el modelo. En la entrega 1 la columna existe y queda vacía; la API la asigna en la fase 2. |
 | BulkLoadId | int? | Carga masiva que lo creó; vacío si se creó individualmente. Permite contar los productos de cada carga. |
-| CreatedBy | int | Usuario que lo creó (fase 2). |
-| CreatedAt | datetime | Fecha y hora de creación, en UTC (fase 2). |
+| CreatedBy | int? | Usuario que lo creó; vacío en los productos anteriores a la fase 2. |
+| CreatedAt | datetime? | Fecha y hora de creación, en UTC; vacía en los productos anteriores a la fase 2. |
 | UpdatedBy | int? | Usuario de la última modificación; vacío si no se ha modificado (fase 2). |
 | UpdatedAt | datetime? | Fecha y hora de la última modificación, en UTC (fase 2). |
 | LoadPosition | int? | Posición dentro de la carga; única junto con BulkLoadId (fase 2). |
@@ -823,7 +824,7 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 
 - **Tipo:** Funcional · **Prioridad:** Media · **Entrega:** Fase 2 · **Módulo:** API
 - **Origen:** Decisión del equipo · **Objetivo(s):** OBJ-07 · **Historias:** HU-02, HU-08, HU-10 · **Versión:** 0.1 (11/12/2026)
-- **Descripción:** Las eliminaciones (de productos, de categorías y la acción de deshacer una carga) deben exigir un motivo, que queda registrado en el evento de auditoría.
+- **Descripción:** Las eliminaciones (de productos, de categorías y la acción de deshacer una carga) deben exigir un motivo en el parámetro de consulta `reason`, de hasta 200 caracteres y no vacío, que queda registrado en el evento de auditoría.
 - **Razón:** Eliminar no se puede revertir; el motivo responde «por qué» en la auditoría.
 - **Criterio de aceptación:** Una eliminación sin motivo responde 400 y no elimina; con motivo, elimina y el evento contiene el motivo. La documentación OpenAPI muestra el motivo como obligatorio.
 

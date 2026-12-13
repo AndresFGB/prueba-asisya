@@ -35,6 +35,11 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("ReorderLevel", "smallint", Default: "0"),
             new("Discontinued", "boolean", Default: "false"),
             new("BulkLoadId", "integer"),
+            new("LoadPosition", "integer"),
+            new("CreatedBy", "integer"),
+            new("CreatedAt", "timestamp with time zone"),
+            new("UpdatedBy", "integer"),
+            new("UpdatedAt", "timestamp with time zone"),
         ],
         ["Categories"] =
         [
@@ -157,6 +162,24 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("Field", "character varying", 40),
             new("Code", "character varying", 40, Nullable: false),
             new("Message", "character varying", 200, Nullable: false),
+        ],
+        ["AuditLogs"] =
+        [
+            new("AuditId", "bigint", Nullable: false, IsIdentity: true),
+            new("UserId", "integer"),
+            new("UserName", "character varying", 50, Nullable: false),
+            new("Action", "character varying", 20, Nullable: false),
+            new("EntityType", "character varying", 20, Nullable: false),
+            new("EntityId", "character varying", 50, Nullable: false),
+            new("OccurredAt", "timestamp with time zone", Nullable: false),
+            new("IpAddress", "character varying", 45, Nullable: false),
+            new("UserAgent", "character varying", 300, Nullable: false),
+            new("CorrelationId", "character varying", 100, Nullable: false),
+            new("Instance", "character varying", 100, Nullable: false),
+            new("OldValues", "jsonb"),
+            new("NewValues", "jsonb"),
+            new("Reason", "character varying", 200),
+            new("Result", "character varying", 200, Nullable: false),
         ],
     };
 

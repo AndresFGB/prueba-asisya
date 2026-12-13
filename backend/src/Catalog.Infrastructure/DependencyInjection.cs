@@ -1,3 +1,4 @@
+using Catalog.Application.Audit;
 using Catalog.Application.Auth;
 using Catalog.Application.BulkLoads;
 using Catalog.Application.Caching;
@@ -42,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<IShipperRepository, ShipperRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddScoped<IAuditRepository, AuditRepository>();
         services.AddScoped<IBulkLoadRepository, BulkLoadRepository>();
         services.AddScoped<IBulkLoadQueue, BulkLoadQueue>();
         services.AddScoped<IBulkLoadWriter, BulkLoadWriter>();

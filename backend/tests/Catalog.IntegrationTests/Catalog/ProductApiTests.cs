@@ -52,9 +52,9 @@ public class ProductApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         Assert.Equal((short)7, after.UnitsInStock);
         Assert.True(after.Discontinued);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(location)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{location}?reason=prueba")).StatusCode);
         AssertProblem(HttpStatusCode.NotFound, await anonymous.GetAsync(location));
-        AssertProblem(HttpStatusCode.NotFound, await admin.DeleteAsync(location));
+        AssertProblem(HttpStatusCode.NotFound, await admin.DeleteAsync($"{location}?reason=prueba"));
     }
 
     [Fact]

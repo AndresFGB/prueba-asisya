@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { listCategories } from '../api/categories';
-import { listProducts } from '../api/products';
+import { listProducts, type Product } from '../api/products';
+import { DeleteProductForm } from '../components/DeleteProductForm';
 import { Field } from '../components/Field';
 import { useResource } from '../components/useResource';
 import { FILTER_NAMES, readFilters, toSearchParams, type Filters } from '../products/listParams';
@@ -15,7 +16,8 @@ export function ProductListPage() {
         (signal: AbortSignal) => listProducts(new URLSearchParams(query), signal),
         [query],
     );
-    const { data: page, error } = useResource(load);
+    const { data: page, error, reload } = useResource(load);
+    const [deleting, setDeleting] = useState<Product>();
 
     // La URL manda: al volver «atrás», los controles muestran los criterios de esa consulta.
     useEffect(() => {
@@ -98,6 +100,18 @@ export function ProductListPage() {
                 <button type="submit">Buscar</button>
             </form>
 
+            {deleting && (
+                <DeleteProductForm
+                    key={deleting.productId}
+                    product={deleting}
+                    onCancel={() => setDeleting(undefined)}
+                    onDeleted={() => {
+                        setDeleting(undefined);
+                        reload();
+                    }}
+                />
+            )}
+
             {error ? (
                 <p className="error" role="alert">
                     {error.message}
@@ -135,7 +149,15 @@ export function ProductListPage() {
                                                 aria-label={`Editar ${product.productName}`}
                                             >
                                                 Editar
-                                            </Link>
+                                            </Link>{' '}
+                                            <button
+                                                type="button"
+                                                className="button-secondary"
+                                                aria-label={`Eliminar ${product.productName}`}
+                                                onClick={() => setDeleting(product)}
+                                            >
+                                                Eliminar
+                                            </button>
                                         </td>
                                     </tr>
                                 ))}

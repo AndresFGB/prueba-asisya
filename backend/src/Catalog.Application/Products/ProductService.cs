@@ -1,3 +1,5 @@
+using System.Globalization;
+using Catalog.Application.Audit;
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
@@ -13,28 +15,50 @@ public sealed class ProductService(
     ICategoryRepository categories,
     ISupplierRepository suppliers,
     ICatalogCache cache,
-    IOptions<PaginationOptions> pagination)
+    IOptions<PaginationOptions> pagination,
+    IAuditTrail audit,
+    IAuditContext context,
+    TimeProvider clock)
 {
+    private const string ProductMissing = "El producto no existe.";
+    private const string CategoryMissing = "La categoría no existe.";
+    private const string SupplierMissing = "El proveedor no existe.";
+
     /// <summary>No guarda nada si la categoría o el proveedor no existen.</summary>
     public async Task<ProductWriteResult> CreateAsync(ProductRequest request, CancellationToken cancellationToken)
     {
-        // CategoryId llega validado como obligatorio; la existencia se comprueba aquí (diseño D3).
-        var category = await categories.FindByIdAsync(request.CategoryId!.Value, cancellationToken);
-        if (category is null)
-        {
-            return new(ProductWriteStatus.CategoryNotFound);
-        }
+        var draft = new AuditDraft(AuditActions.Create, AuditEntities.Product);
 
-        var supplier = await FindSupplierAsync(request.SupplierId, cancellationToken);
-        if (request.SupplierId is not null && supplier is null)
-        {
-            return new(ProductWriteStatus.SupplierNotFound);
-        }
+        return await audit.RunAsync(
+            draft,
+            async ct =>
+            {
+                // CategoryId llega validado como obligatorio; la existencia se comprueba aquí (diseño D3).
+                var category = await categories.FindByIdAsync(request.CategoryId!.Value, ct);
+                if (category is null)
+                {
+                    draft.Failure = CategoryMissing;
+                    return new ProductWriteResult(ProductWriteStatus.CategoryNotFound);
+                }
 
-        var product = request.ToProduct();
-        await products.AddAsync(product, cancellationToken);
+                var supplier = await FindSupplierAsync(request.SupplierId, ct);
+                if (request.SupplierId is not null && supplier is null)
+                {
+                    draft.Failure = SupplierMissing;
+                    return new(ProductWriteStatus.SupplierNotFound);
+                }
 
-        return new(ProductWriteStatus.Saved, product.ToResponse(category, supplier));
+                var product = request.ToProduct();
+                product.CreatedBy = context.UserId;
+                product.CreatedAt = clock.GetUtcNow().UtcDateTime;
+                await products.AddAsync(product, ct);
+
+                draft.EntityId = Id(product.ProductId);
+                draft.NewValues = ProductSnapshot.Of(product);
+
+                return new(ProductWriteStatus.Saved, product.ToResponse(category, supplier));
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -109,41 +133,97 @@ public sealed class ProductService(
     public async Task<ProductWriteResult> UpdateAsync(
         int productId,
         ProductRequest request,
+        string? reason,
         CancellationToken cancellationToken)
     {
-        var product = await products.FindForUpdateAsync(productId, cancellationToken);
-        if (product is null)
+        var draft = new AuditDraft(AuditActions.Update, AuditEntities.Product)
         {
-            return new(ProductWriteStatus.ProductNotFound);
+            EntityId = Id(productId),
+            Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
+        };
+
+        var result = await audit.RunAsync(
+            draft,
+            async ct =>
+            {
+                var product = await products.FindForUpdateAsync(productId, ct);
+                if (product is null)
+                {
+                    draft.Failure = ProductMissing;
+                    return new ProductWriteResult(ProductWriteStatus.ProductNotFound);
+                }
+
+                draft.OldValues = ProductSnapshot.Of(product);
+
+                var category = await categories.FindByIdAsync(request.CategoryId!.Value, ct);
+                if (category is null)
+                {
+                    draft.Failure = CategoryMissing;
+                    return new(ProductWriteStatus.CategoryNotFound);
+                }
+
+                var supplier = await FindSupplierAsync(request.SupplierId, ct);
+                if (request.SupplierId is not null && supplier is null)
+                {
+                    draft.Failure = SupplierMissing;
+                    return new(ProductWriteStatus.SupplierNotFound);
+                }
+
+                request.ApplyTo(product);
+                product.UpdatedBy = context.UserId;
+                product.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+
+                if (!await products.TrySaveAsync(product, ct))
+                {
+                    draft.Failure = ProductMissing;
+                    return new(ProductWriteStatus.ProductNotFound);
+                }
+
+                draft.NewValues = ProductSnapshot.Of(product);
+
+                return new(ProductWriteStatus.Saved, product.ToResponse(category, supplier));
+            },
+            cancellationToken);
+
+        // Después de confirmar: antes, otra petición volvería a guardar en caché el dato viejo.
+        if (result.Status == ProductWriteStatus.Saved)
+        {
+            cache.Remove(CatalogCacheKeys.Product(productId));
         }
 
-        var category = await categories.FindByIdAsync(request.CategoryId!.Value, cancellationToken);
-        if (category is null)
-        {
-            return new(ProductWriteStatus.CategoryNotFound);
-        }
-
-        var supplier = await FindSupplierAsync(request.SupplierId, cancellationToken);
-        if (request.SupplierId is not null && supplier is null)
-        {
-            return new(ProductWriteStatus.SupplierNotFound);
-        }
-
-        request.ApplyTo(product);
-
-        if (!await products.TrySaveAsync(product, cancellationToken))
-        {
-            return new(ProductWriteStatus.ProductNotFound);
-        }
-
-        cache.Remove(CatalogCacheKeys.Product(productId));
-
-        return new(ProductWriteStatus.Saved, product.ToResponse(category, supplier));
+        return result;
     }
 
-    public async Task<ProductDeleteStatus> DeleteAsync(int productId, CancellationToken cancellationToken)
+    public async Task<ProductDeleteStatus> DeleteAsync(
+        int productId,
+        string reason,
+        CancellationToken cancellationToken)
     {
-        var status = await products.DeleteAsync(productId, cancellationToken);
+        var draft = new AuditDraft(AuditActions.Delete, AuditEntities.Product)
+        {
+            EntityId = Id(productId),
+            Reason = reason.Trim(),
+        };
+
+        var status = await audit.RunAsync(
+            draft,
+            async ct =>
+            {
+                var existing = await products.FindWithCategoryAsync(productId, ct);
+                draft.OldValues = existing is null ? null : ProductSnapshot.Of(existing);
+
+                var deleted = await products.DeleteAsync(productId, ct);
+                draft.Failure = deleted switch
+                {
+                    ProductDeleteStatus.NotFound => ProductMissing,
+                    ProductDeleteStatus.HasSales => "El producto tiene ventas.",
+                    _ => null,
+                };
+
+                return deleted;
+            },
+            cancellationToken);
+
         if (status == ProductDeleteStatus.Deleted)
         {
             cache.Remove(CatalogCacheKeys.Product(productId));
@@ -151,6 +231,8 @@ public sealed class ProductService(
 
         return status;
     }
+
+    private static string Id(int productId) => productId.ToString(CultureInfo.InvariantCulture);
 
     private async Task<Supplier?> FindSupplierAsync(int? supplierId, CancellationToken cancellationToken) =>
         supplierId is { } id ? await suppliers.FindByIdAsync(id, cancellationToken) : null;

@@ -99,7 +99,7 @@ Reglas de la vista:
 
 ### 4.3 Vista de información (PV-03)
 
-Tablas de la entrega 1 y, desde los bloques 11 y 12 de la fase 2, clientes, empleados, transportadoras, órdenes y su detalle. El resto del modelo (auditoría y errores de carga) está especificado para la fase 2 (SRS, sección de modelo de dominio).
+Tablas de la entrega 1 y, desde los bloques 11 y 12 de la fase 2, clientes, empleados, transportadoras, órdenes y su detalle; desde el bloque 14, errores de carga, y desde el 15, auditoría (SRS, sección de modelo de dominio).
 
 ```mermaid
 erDiagram
@@ -187,6 +187,18 @@ erDiagram
         int Failed
     }
     BULK_LOADS ||--o{ BULK_LOAD_ERRORS : "registra"
+    AUDIT_LOGS {
+        bigint AuditId PK
+        int UserId
+        string Action
+        string EntityType
+        string EntityId
+        datetime OccurredAt
+        json OldValues
+        json NewValues
+        string Reason
+        string Result
+    }
     BULK_LOAD_ERRORS {
         bigint ErrorId PK
         int BulkLoadId FK
@@ -360,6 +372,8 @@ Reglas de correspondencia:
 | AD-10 | Pruebas unitarias con Moq; integración con Testcontainers | Proveedor InMemory de EF Core | Prueba contra el mismo motor que producción | R16NF, R20NF |
 | AD-11 | Imágenes como URL a archivos estáticos | Binarios en la base de datos | El navegador las guarda en caché y Nginx las sirve sin pasar por la API | S-04 |
 | AD-12 | Llaves sustitutas enteras | Código de 5 letras en clientes | Nadie inventa códigos y la llave no cambia con el nombre | S-22 |
+| AD-13 | Auditoría en la misma transacción que la operación, escrita por la capa de aplicación; si la operación falla, el evento de fallo se guarda aparte | Interceptor de `SaveChanges`; disparadores en la base | El evento conoce al usuario y el motivo, y no hay operación sin evento | R22F, R29NF |
+| AD-14 | La API usa un usuario de base de datos sin UPDATE ni DELETE sobre la auditoría; `migrate` es el dueño y lo crea | Un solo usuario; disparador que rechace cambios | El dueño de la tabla podría quitar el disparador | R28NF |
 
 ## 7. Asuntos abiertos, riesgos y evolución
 

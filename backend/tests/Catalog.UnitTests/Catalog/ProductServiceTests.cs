@@ -1,9 +1,11 @@
+using Catalog.Application.Audit;
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Application.Products;
 using Catalog.Application.Suppliers;
 using Catalog.Domain.Entities;
+using Catalog.UnitTests.Audit;
 using Moq;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
 
@@ -182,7 +184,8 @@ public class ProductServiceTests
             SupplierId = 3,
         };
 
-        var result = await Service().UpdateAsync(5, request, CancellationToken.None);
+        var result = await Service().UpdateAsync(5, request, null,
+            CancellationToken.None);
 
         Assert.Equal(ProductWriteStatus.Saved, result.Status);
         var response = result.Product!;
@@ -211,6 +214,7 @@ public class ProductServiceTests
         var result = await Service().UpdateAsync(
             5,
             new ProductRequest { ProductName = "Nuevo", CategoryId = categoryId },
+            null,
             CancellationToken.None);
 
         Assert.Equal(expected, result.Status);
@@ -233,6 +237,7 @@ public class ProductServiceTests
         await Service().UpdateAsync(
             5,
             new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId },
+            null,
             CancellationToken.None);
 
         Assert.Null(product.SupplierId);
@@ -248,6 +253,7 @@ public class ProductServiceTests
         var result = await Service().UpdateAsync(
             5,
             new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, SupplierId = 88 },
+            null,
             CancellationToken.None);
 
         Assert.Equal(ProductWriteStatus.SupplierNotFound, result.Status);
@@ -265,6 +271,7 @@ public class ProductServiceTests
         var result = await Service().UpdateAsync(
             5,
             new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId },
+            null,
             CancellationToken.None);
 
         Assert.Equal(ProductWriteStatus.ProductNotFound, result.Status);
@@ -278,13 +285,15 @@ public class ProductServiceTests
     public async Task Delete_reports_the_outcome_and_forgets_only_a_deleted_product(ProductDeleteStatus outcome)
     {
         _products.Setup(repository => repository.DeleteAsync(5, CancellationToken.None)).ReturnsAsync(outcome);
+        _products.Setup(repository => repository.FindWithCategoryAsync(5, CancellationToken.None))
+            .ReturnsAsync(Existing());
         var deleted = outcome == ProductDeleteStatus.Deleted;
         if (deleted)
         {
             _cache.Setup(cache => cache.Remove("product:5"));
         }
 
-        Assert.Equal(outcome, await Service().DeleteAsync(5, CancellationToken.None));
+        Assert.Equal(outcome, await Service().DeleteAsync(5, "obsoleto", CancellationToken.None));
         _cache.Verify(cache => cache.Remove(It.IsAny<string>()), deleted ? Times.Once : Times.Never);
     }
 
@@ -308,7 +317,10 @@ public class ProductServiceTests
             _categories.Object,
             _suppliers.Object,
             _cache.Object,
-            OptionsFactory.Create(new PaginationOptions()));
+            OptionsFactory.Create(new PaginationOptions()),
+            new FakeAuditTrail(),
+            new Mock<IAuditContext>().Object,
+            TimeProvider.System);
 
     private delegate bool CacheLookup<T>(string key, out T? value)
         where T : class;
