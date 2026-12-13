@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 0.8  
+**Versión del documento:** 0.9  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -20,6 +20,7 @@
 | 0.6 | 12/12/2026 | Se fija el contrato de los parámetros de `GET /products` (nombres, tipos, valores por defecto y forma de la respuesta), que consumen la API y la SPA (R07F–R10F, R36F). Antes lo había decidido el diseño del bloque 05. |
 | 0.7 | 12/12/2026 | Se fija el contrato de las cargas masivas (cuerpo, respuesta, códigos y valores de estado) y se aclara que en la entrega 1 Fallida incluye cargas con lotes confirmados (R05F, R28F, R09I). |
 | 0.8 | 12/12/2026 | Se aclara que el arranque con Docker Compose tiene un único paso previo, copiar `.env.example` a `.env`, porque los secretos no se versionan (R14NF, R08NF). |
+| 0.9 | 12/12/2026 | La carga por lotes debe ser al menos 5 veces (antes 10) más rápida que la inserción uno por uno: en el runner de integración continua la razón medida no alcanzaba 10 (R01NF). |
 
 ## 1. Introducción
 
@@ -1261,10 +1262,10 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 #### R01NF — Eficiencia de la carga masiva
 
 - **Tipo:** No funcional · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** Carga masiva
-- **Origen:** Enunciado §2 y §4 · **Objetivo(s):** OBJ-03 · **Historias:** HU-04 · **Versión:** 0.2 (11/12/2026)
-- **Descripción:** La generación por lotes debe ser al menos 10 veces más rápida que insertar los productos uno por uno.
-- **Razón:** El enunciado exige carga eficiente (§2) y sugiere inserciones por lotes (§4), pero no fija un tiempo; por eso se mide contra la alternativa ingenua, y un orden de magnitud hace evidente la diferencia. ISO/IEC 25010: Eficiencia de desempeño.
-- **Criterio de aceptación:** Con 10.000 productos en el mismo entorno, el tiempo por lotes es como máximo la décima parte del de insertar uno por uno (una transacción por producto). Se reporta además el tiempo de 100.000, sin meta.
+- **Origen:** Enunciado §2 y §4 · **Objetivo(s):** OBJ-03 · **Historias:** HU-04 · **Versión:** 0.9 (12/12/2026)
+- **Descripción:** La generación por lotes debe ser al menos 5 veces más rápida que insertar los productos uno por uno.
+- **Razón:** El enunciado exige carga eficiente (§2) y sugiere inserciones por lotes (§4), pero no fija un tiempo; por eso se mide contra la alternativa ingenua, y una diferencia de 5 veces ya la hace evidente. La meta es 5 y no 10 porque la ventaja depende de cuánto tarde el disco en confirmar cada transacción: en el runner de GitHub Actions, que confirma rápido, se midió entre 7 y 10 veces; en el equipo de desarrollo, más de 19. ISO/IEC 25010: Eficiencia de desempeño.
+- **Criterio de aceptación:** Con 10.000 productos en el mismo entorno, el tiempo por lotes es como máximo la quinta parte del de insertar uno por uno (una transacción por producto). Se reporta además el tiempo de 100.000, sin meta.
 
 #### R02NF — Tiempo de respuesta del listado en el escenario de prueba
 

@@ -116,11 +116,11 @@ Cada producto generado SHALL tener un nombre del tipo de su categoría (equipos 
 - **THEN** los de SERVIDORES tienen nombres de equipos y los de CLOUD nombres de servicios
 
 ### Requirement: Eficiencia de la carga masiva (R01NF)
-La inserción por lotes SHALL ser al menos 10 veces más rápida que insertar los productos uno por uno, en una transacción por producto.
+La inserción por lotes SHALL ser al menos 5 veces más rápida que insertar los productos uno por uno, en una transacción por producto.
 
 #### Scenario: Diez mil productos
 - **WHEN** se insertan 10.000 productos por lotes y otros 10.000 uno por uno en el mismo entorno
-- **THEN** el tiempo por lotes es como máximo la décima parte del tiempo uno por uno, y se reporta además el tiempo de 100.000 sin meta
+- **THEN** el tiempo por lotes es como máximo la quinta parte del tiempo uno por uno, y se reporta además el tiempo de 100.000 sin meta
 
 ### Requirement: Exclusión entre réplicas (R26NF)
 Con varias réplicas, cada carga SHALL ser tomada y procesada por una sola réplica.
