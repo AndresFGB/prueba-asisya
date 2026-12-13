@@ -55,3 +55,10 @@ El usuario de base de datos de la API MUST NOT poder modificar ni borrar eventos
 #### Scenario: Sin token o filtro inválido
 - **WHEN** falta el token, o la acción no existe o el rango está invertido
 - **THEN** responde 401 o 400
+
+### Requirement: Eventos del control de cargas (R22F, R46NF)
+Cancelar, reintentar, deshacer (con motivo) y reanudar una carga SHALL dejar un evento de auditoría cada uno.
+
+#### Scenario: Deshacer
+- **WHEN** se deshace una carga con motivo
+- **THEN** hay un evento «Deshacer» con el motivo y los conteos
