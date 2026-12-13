@@ -49,3 +49,10 @@ La SPA SHALL enviar al guardar un producto el proveedor que ya tenía.
 #### Scenario: Editar un producto con proveedor
 - **WHEN** se edita y guarda un producto que tiene proveedor
 - **THEN** el producto conserva el mismo proveedor
+
+### Requirement: Selector de proveedor (R74F)
+El formulario de producto SHALL permitir elegir un proveedor, o ninguno.
+
+#### Scenario: Asignar
+- **WHEN** se elige un proveedor y se guarda
+- **THEN** al volver a abrir el producto aparece ese proveedor
