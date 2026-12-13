@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Catalog.Api.Authentication;
 using Catalog.Application.Auth;
 using Catalog.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -96,6 +97,9 @@ public class LoginTests(PostgresFixture fixture) : ApiTest(fixture)
         await using var context = PostgresFixture.CreateDbContext(ConnectionString);
         var user = Assert.Single(await context.Users.ToListAsync());
         Assert.Equal("admin", user.UserName);
+        var hasher = new IdentityPasswordHasher();
+        Assert.True(hasher.Verify(user.PasswordHash, Factory.Password));
+        Assert.False(hasher.Verify(user.PasswordHash, TestSecrets.NewSecret()));
         Assert.DoesNotContain(Factory.Password, user.PasswordHash, StringComparison.Ordinal);
 
         var response = await secondClient.PostAsJsonAsync(

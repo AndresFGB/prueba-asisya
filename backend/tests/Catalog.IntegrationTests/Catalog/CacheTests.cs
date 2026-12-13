@@ -5,6 +5,8 @@ using Catalog.Application.Categories;
 using Catalog.Application.Products;
 using Catalog.IntegrationTests.Infrastructure;
 using Catalog.IntegrationTests.Security;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Catalog.IntegrationTests.Catalog;
@@ -43,7 +45,11 @@ public class CacheTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     [Fact]
     public async Task Product_detail_is_read_again_after_the_configured_expiration()
     {
-        await using var expiring = new ApiFactory(ConnectionString) { CacheDurationSeconds = 1 };
+        var clock = new FakeClock();
+        await using var expiring = new ApiFactory(ConnectionString)
+        {
+            ConfigureExtraServices = services => services.Configure<MemoryCacheOptions>(options => options.Clock = clock),
+        };
         using var admin = expiring.CreateClient();
         admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer",
@@ -60,9 +66,11 @@ public class CacheTests(PostgresFixture fixture) : CatalogApiTest(fixture)
             ("name", "Después"),
             ("id", product.ProductId));
 
+        var duration = TimeSpan.FromSeconds(expiring.CacheDurationSeconds);
+        clock.Advance(duration - TimeSpan.FromSeconds(1));
         Assert.Equal("Antes", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
 
-        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.Equal("Después", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
     }

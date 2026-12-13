@@ -49,7 +49,7 @@ Las órdenes están en la sección «Pruebas» del [README](../../README.md).
 | Riesgo | Tratamiento |
 |---|---|
 | Las pruebas de rendimiento comparten equipo con la API y la base | Se declara en el informe; una sola ejecución no se toma como capacidad de producción |
-| Algunas pruebas dependen del tiempo real (expiración de la caché) | Registrado como pendiente |
+| Las pruebas que dependen del tiempo real pueden fallar por la carga del equipo | La expiración de la caché se prueba con un reloj falso |
 | Las pruebas de sistema no corren en el CI | Se ejecutan a mano antes de entregar; registrado como pendiente |
 
 ## 1.7 Entregables

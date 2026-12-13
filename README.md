@@ -185,7 +185,7 @@ cd backend && dotnet test
 cd frontend && npm ci && npm test
 ```
 
-Cobertura: `dotnet test --collect:"XPlat Code Coverage"` en `backend/` y `npm run coverage` en `frontend/`.
+Cobertura: `dotnet test --collect:"XPlat Code Coverage"` en `backend/` y `npm run coverage` en `frontend/`. El CI exige que las unitarias cubran al menos el 70 % de las líneas de Dominio y de Aplicación, y muestra las cifras en el resumen de la ejecución.
 
 Las siguientes prueban el sistema desplegado. **Úselas en un proyecto de compose aparte**, porque crean datos o detienen la base. En Linux, macOS o Git Bash:
 

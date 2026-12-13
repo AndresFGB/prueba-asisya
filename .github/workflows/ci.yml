@@ -46,6 +46,13 @@ jobs:
       - name: Probar
         run: dotnet test Catalog.sln --no-build -c Release
 
+      # Solo las unitarias: R41NF pide su cobertura en Dominio y Aplicación (S-08).
+      - name: Exigir la cobertura mínima (R41NF)
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: |
+          dotnet test tests/Catalog.UnitTests --no-build -c Release --collect:"XPlat Code Coverage" --results-directory coverage
+          python3 ../.github/scripts/check_coverage.py 70 coverage
+
       - name: Verificar estilo (R11NF)
         if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: dotnet format Catalog.sln --verify-no-changes --no-restore

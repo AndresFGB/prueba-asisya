@@ -80,9 +80,9 @@ Es una sola ejecución en un equipo mayor que el de referencia de S-06, comparti
 3. Probar sin conexión (R33NF) y el bloqueo de CORS en un navegador (R37NF).
 
 **Calidad de las pruebas** (hallazgos de la auditoría que siguen vigentes)
-4. La prueba del hash solo descarta la contraseña en claro; falta comprobar sal y verificación (R09NF).
-5. La expiración de la caché se prueba esperando tiempo real; debería usar un reloj falso.
-6. No hay prueba de arquitectura que impida a un controlador usar tipos del Dominio (R07NF).
+4. No hay prueba de arquitectura que impida a un controlador usar tipos del Dominio (R07NF).
 
 **Integración continua**
-7. El CI no mide cobertura ni ejecuta el recorrido, la verificación del despliegue, k6 ni gitleaks.
+5. El CI no ejecuta el recorrido, la verificación del despliegue, k6 ni gitleaks.
+
+Cerrado después de esta ejecución (R41NF): las pruebas del hash comprueban sal y verificación, la expiración de la caché usa un reloj falso y el CI exige la cobertura mínima de Dominio y Aplicación.
