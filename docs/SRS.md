@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 0.7  
+**Versión del documento:** 0.8  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -19,6 +19,7 @@
 | 0.5 | 12/12/2026 | El esquema conserva todas las columnas y la nulabilidad del modelo (S-19); las reglas más estrictas pasan a la API (S-15, S-23, R03I) y se completan proveedores, clientes, empleados y órdenes. La generación masiva de la entrega 1 es asíncrona en su versión básica (S-18, R05F, R06F, R09I, R26NF, R28F, R78F). Se precisan la imagen de las categorías (S-04, R02F), los nombres generados (R05I), los índices repetidos del modelo (S-16) y el tipo de CustomerID (S-22). El negocio es un proveedor de tecnología para empresas: se eliminan S-25 y R18I. La pantalla para crear y listar categorías pasa a la entrega 1 (R45F); editarlas y eliminarlas desde la SPA es R79F. S-17 se reformula como ciclo incremental. Producto y Categoría siguen las longitudes y la nulabilidad del modelo (ED-01, ED-02, R01I, R02I), y BulkLoadId pasa a la entrega 1 para contar los productos de cada carga. Se corrige la nulabilidad de ED-01: UnitPrice, UnitsInStock, UnitsOnOrder, ReorderLevel y Discontinued son opcionales en la base de datos, como en el modelo (solo ProductName está en negrita), con 0 o falso por defecto; se ajustan el criterio de R01I, la descripción de R04F (solo nombre y categoría obligatorios) y S-19. R08NF admite User Secrets en desarrollo, además de las variables de entorno. |
 | 0.6 | 12/12/2026 | Se fija el contrato de los parámetros de `GET /products` (nombres, tipos, valores por defecto y forma de la respuesta), que consumen la API y la SPA (R07F–R10F, R36F). Antes lo había decidido el diseño del bloque 05. |
 | 0.7 | 12/12/2026 | Se fija el contrato de las cargas masivas (cuerpo, respuesta, códigos y valores de estado) y se aclara que en la entrega 1 Fallida incluye cargas con lotes confirmados (R05F, R28F, R09I). |
+| 0.8 | 12/12/2026 | Se aclara que el arranque con Docker Compose tiene un único paso previo, copiar `.env.example` a `.env`, porque los secretos no se versionan (R14NF, R08NF). |
 
 ## 1. Introducción
 
@@ -1364,10 +1365,10 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 #### R14NF — Despliegue repetible con docker-compose
 
 - **Tipo:** No funcional · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** DevOps
-- **Origen:** Enunciado §7 · **Objetivo(s):** OBJ-06 · **Historias:** Transversal · **Versión:** 0.1 (11/12/2026)
-- **Descripción:** El comando `docker compose up` debe levantar la base de datos, la API y la SPA sin pasos manuales adicionales.
+- **Origen:** Enunciado §7 · **Objetivo(s):** OBJ-06 · **Historias:** Transversal · **Versión:** 0.8 (12/12/2026)
+- **Descripción:** El comando `docker compose up` debe levantar la base de datos, la API y la SPA sin pasos manuales adicionales, salvo copiar antes `.env.example` a `.env`, que aporta los secretos (R08NF).
 - **Razón:** La prueba exige Dockerfile y docker-compose.yml (§7). ISO/IEC 25010: Flexibilidad (instalabilidad); ISO/IEC/IEEE 32675.
-- **Criterio de aceptación:** Desde un clon limpio, tras ejecutar el comando, la SPA carga en el navegador y la documentación de la API responde 200.
+- **Criterio de aceptación:** Desde un clon limpio, tras copiar `.env.example` a `.env` y ejecutar el comando, la SPA carga en el navegador y la documentación de la API responde 200.
 
 #### R15NF — Base de datos creada e inicializada automáticamente
 

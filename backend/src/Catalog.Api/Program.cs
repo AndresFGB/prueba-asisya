@@ -1,6 +1,8 @@
 using Catalog.Api.Authentication;
 using Catalog.Api.BulkLoads;
 using Catalog.Api.Configuration;
+using Catalog.Api.Database;
+using Catalog.Api.Errors;
 using Catalog.Api.OpenApi;
 using Catalog.Application.BulkLoads;
 using Catalog.Application.Categories;
@@ -13,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddCatalogOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DatabaseUnavailableHandler>();
 builder.Services.AddCatalogOptions();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCatalogSecurity();
@@ -22,10 +25,25 @@ builder.Services.AddScoped<BulkLoadService>();
 builder.Services.AddScoped<BulkLoadProcessor>();
 builder.Services.AddScoped<IProductGenerator, ProductGenerator>();
 builder.Services.AddHostedService<BulkLoadWorker>();
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    // Por defecto solo se confía en loopback. En Docker Compose la API no publica puerto: solo Nginx la alcanza.
+    if (configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
+    {
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    }
+});
 
 var app = builder.Build();
+
+if (args is [DatabaseInitializer.Command])
+{
+    await DatabaseInitializer.RunAsync(app.Services);
+    return;
+}
 
 app.UseForwardedHeaders();
 

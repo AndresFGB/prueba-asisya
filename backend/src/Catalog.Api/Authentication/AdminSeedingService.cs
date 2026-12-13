@@ -4,7 +4,7 @@ namespace Catalog.Api.Authentication;
 
 /// <summary>
 /// Siembra el administrador antes de aceptar peticiones (R06I, diseño D5). Requiere la base
-/// disponible y migrada. El bloque 09 puede moverlo al servicio <c>migrate</c>.
+/// disponible y migrada. En Docker Compose ya lo creó el servicio <c>migrate</c>; aquí cubre el desarrollo.
 /// </summary>
 public partial class AdminSeedingService(IServiceScopeFactory scopes, ILogger<AdminSeedingService> logger)
     : IHostedService

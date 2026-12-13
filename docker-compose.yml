@@ -1,26 +1,77 @@
-# Bloque 01: solo la base de datos de desarrollo. El bloque 09 agrega migrate, api y web.
+# Sistema completo en un equipo local (ARQUITECTURA §4.5): db → migrate → api → web.
 name: catalog
+
+x-api-environment: &api-environment
+  ConnectionStrings__Catalog: Host=db;Port=5432;Database=${POSTGRES_DB:-catalog};Username=${POSTGRES_USER:-catalog};Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env (vea .env.example)}
+  Jwt__SigningKey: ${Jwt__SigningKey:?Defina Jwt__SigningKey en .env (vea .env.example)}
+  Admin__UserName: ${Admin__UserName:-admin}
+  Admin__Password: ${Admin__Password:?Defina Admin__Password en .env (vea .env.example)}
 
 services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER en .env (vea .env.example)}
+      POSTGRES_USER: ${POSTGRES_USER:-catalog}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env (vea .env.example)}
       POSTGRES_DB: ${POSTGRES_DB:-catalog}
-    ports:
-      # Solo en la interfaz local: la base no se expone fuera del equipo.
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # La imagen 18 guarda los datos bajo /var/lib/postgresql/18/docker.
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      # Por TCP: durante la inicialización el servidor temporal solo escucha en el socket local.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  # Una sola ejecución: evita que las réplicas compitan por crear el esquema (AD-09).
+  migrate:
+    image: catalog-api:local
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: ["migrate"]
+    environment: *api-environment
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Sin puerto publicado ni nombre fijo: admite --scale api=N.
+  api:
+    image: catalog-api:local
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *api-environment
+      ForwardedHeaders__TrustAllProxies: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  web:
+    image: catalog-web:local
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    environment:
+      RATE_LIMIT_GENERAL: ${RATE_LIMIT_GENERAL:-20r/s}
+      RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-5r/m}
+      CLIENT_MAX_BODY_SIZE: ${CLIENT_MAX_BODY_SIZE:-1m}
+    ports:
+      # Único puerto publicado, y solo en la interfaz local.
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

@@ -1,0 +1,59 @@
+# Entrada única (AD-06): sirve la SPA y reparte /api entre las réplicas.
+upstream api_backend {
+    server api:8080 max_fails=3 fail_timeout=10s;
+}
+
+# Límites por cliente (R40NF). Se configuran con variables de entorno.
+limit_req_zone $binary_remote_addr zone=general:10m rate=${RATE_LIMIT_GENERAL};
+limit_req_zone $binary_remote_addr zone=login:10m rate=${RATE_LIMIT_LOGIN};
+limit_req_status 429;
+
+# Los registros muestran qué réplica atendió cada petición (R03NF).
+log_format catalog '$remote_addr "$request" $status upstream=$upstream_addr '
+                   'request_id=$request_id time=$request_time';
+
+server {
+    listen 80;
+    server_tokens off;
+    client_max_body_size ${CLIENT_MAX_BODY_SIZE};
+    access_log /var/log/nginx/access.log catalog;
+    root /usr/share/nginx/html;
+
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-ID $request_id;
+
+    add_header X-Upstream $upstream_addr always;
+    add_header X-Request-ID $request_id always;
+    add_header X-Content-Type-Options nosniff always;
+
+    error_page 413 = @too_large;
+    error_page 429 = @too_many;
+
+    # ASP.NET Core no distingue mayúsculas ni la barra final: el límite tampoco.
+    location ~* ^/api/auth/login/*$ {
+        limit_req zone=login burst=4 nodelay;
+        proxy_pass http://api_backend;
+    }
+
+    location /api/ {
+        # Las primeras 20 pasan sin espera; las siguientes se frenan al ritmo y, pasadas 40, 429.
+        limit_req zone=general burst=40 delay=20;
+        proxy_pass http://api_backend;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location @too_many {
+        default_type application/problem+json;
+        return 429 '{"status":429,"title":"Demasiadas peticiones. Espere un momento."}';
+    }
+
+    location @too_large {
+        default_type application/problem+json;
+        return 413 '{"status":413,"title":"La peticion es demasiado grande."}';
+    }
+}

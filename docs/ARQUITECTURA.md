@@ -211,6 +211,7 @@ flowchart LR
 Reglas de la vista:
 
 - Orden de arranque: `db` sano (healthcheck `pg_isready`) → `migrate` aplica las migraciones y crea el administrador si no existe → `api` → `web` (R14NF, R15NF). Migrar en un servicio aparte evita que varias réplicas compitan por crear el esquema.
+- Único paso previo: copiar `.env.example` a `.env`, porque los secretos no se versionan. La base no publica puerto; para desarrollar sin contenedores, `docker-compose.dev.yml` la publica solo en `127.0.0.1`.
 - Nginx es la entrada única: sirve la SPA, reenvía `/api` al upstream de réplicas y aplica el límite de tasa global (R40NF). La API usa `UsePathBase("/api")` y `UseForwardedHeaders`.
 - Escalado: `docker compose up -d --scale api=N` y reinicio de `web`, porque Nginx resuelve el nombre del servicio al arrancar. La cabecera `X-Upstream` muestra qué réplica respondió (R03NF).
 - Si se agrega TLS, termina en Nginx; la API habla HTTP dentro de la red interna.

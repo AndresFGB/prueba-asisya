@@ -1,5 +1,5 @@
 # Integración continua del back y de la SPA (R17NF, R11NF, R22NF, R10NF).
-# La construcción de imágenes se agrega en el bloque 09.
+# También construye las imágenes Docker de la API y de la SPA (R21NF).
 name: CI
 
 on:
@@ -97,3 +97,16 @@ jobs:
       - name: Revisar dependencias vulnerables
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm audit --audit-level=high
+
+  images:
+    name: Imágenes Docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      # Los valores de ejemplo bastan para construir: no se arranca ningún servicio (R21NF).
+      - name: Construir las imágenes de la API y de la SPA
+        run: |
+          cp .env.example .env
+          docker compose build

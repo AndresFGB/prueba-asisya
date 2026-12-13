@@ -1,0 +1,12 @@
+# El contexto de construcción es la raíz: solo entra lo que las imágenes necesitan.
+*
+!backend/
+!frontend/
+!docker/
+!.editorconfig
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.env
+**/*.user
