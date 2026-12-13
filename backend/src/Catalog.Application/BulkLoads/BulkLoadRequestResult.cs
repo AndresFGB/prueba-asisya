@@ -6,6 +6,7 @@ public enum BulkLoadRequestStatus
     Accepted,
     CountAboveMaximum,
     MissingCategories,
+    MissingSalesData,
 }
 
 public sealed record BulkLoadRequestResult(BulkLoadRequestStatus Status, BulkLoadResponse? Load = null);

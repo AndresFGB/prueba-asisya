@@ -14,6 +14,7 @@ public class BulkLoadConfiguration : IEntityTypeConfiguration<BulkLoad>
             table.HasCheckConstraint(
                 "CK_BulkLoads_Status",
                 "\"Status\" IN ('Pendiente','EnProceso','Completada','Fallida')");
+            table.HasCheckConstraint("CK_BulkLoads_Target", "\"Target\" IN ('Productos','Ordenes')");
             table.HasCheckConstraint("CK_BulkLoads_Requested", "\"Requested\" > 0");
             table.HasCheckConstraint("CK_BulkLoads_BatchSize", "\"BatchSize\" > 0");
         });
@@ -24,6 +25,16 @@ public class BulkLoadConfiguration : IEntityTypeConfiguration<BulkLoad>
         builder.Property(load => load.Source)
             .HasMaxLength(BulkLoad.SourceMaxLength)
             .IsRequired();
+
+        // Las cargas anteriores a la fase 2 eran todas de productos.
+        builder.Property(load => load.Target)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired()
+            .HasDefaultValue(BulkLoadTarget.Productos)
+            .HasSentinel((BulkLoadTarget)(-1));
+
+        builder.Property(load => load.Failed).HasDefaultValue(0);
 
         builder.Property(load => load.Status)
             .HasConversion<string>()

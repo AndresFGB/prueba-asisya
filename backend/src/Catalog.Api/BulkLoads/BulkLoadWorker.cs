@@ -1,5 +1,6 @@
 using Catalog.Application.BulkLoads;
 using Catalog.Application.Options;
+using Catalog.Domain.Entities;
 using Microsoft.Extensions.Options;
 
 namespace Catalog.Api.BulkLoads;
@@ -22,7 +23,6 @@ public sealed class BulkLoadWorker(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var queue = scope.ServiceProvider.GetRequiredService<IBulkLoadQueue>();
-                var processor = scope.ServiceProvider.GetRequiredService<BulkLoadProcessor>();
 
                 var replicaName = string.IsNullOrEmpty(options.Value.ReplicaName)
                     ? Environment.MachineName
@@ -35,7 +35,7 @@ public sealed class BulkLoadWorker(
 
                 if (load is not null)
                 {
-                    await processor.ProcessAsync(load, stoppingToken);
+                    await ProcessAsync(scope.ServiceProvider, load, stoppingToken);
                     continue;
                 }
 
@@ -52,6 +52,11 @@ public sealed class BulkLoadWorker(
             }
         }
     }
+
+    private static Task ProcessAsync(IServiceProvider services, BulkLoad load, CancellationToken ct) =>
+        load.Target == BulkLoadTarget.Ordenes
+            ? services.GetRequiredService<OrderBulkLoadProcessor>().ProcessAsync(load, ct)
+            : services.GetRequiredService<BulkLoadProcessor>().ProcessAsync(load, ct);
 
     private TimeSpan PollInterval() =>
         TimeSpan.FromMilliseconds(options.Value.PollIntervalMilliseconds);

@@ -22,6 +22,9 @@ public class BulkLoadApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         "totalBatches",
         "confirmedBatches",
         "inserted",
+        "target",
+        "failed",
+        "errors",
         "processedBy",
         "requestedBy",
         "requestedAt",
@@ -152,7 +155,7 @@ public class BulkLoadApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     }
 
     [Fact]
-    public async Task Json_has_exactly_the_thirteen_contract_properties_in_camel_case()
+    public async Task Json_has_exactly_the_contract_properties_in_camel_case()
     {
         using var client = await CreateAdminClientAsync();
         await CreateRequiredCategoriesAsync(client);

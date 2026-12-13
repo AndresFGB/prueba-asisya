@@ -10,6 +10,7 @@ import { OrderFormPage } from './pages/OrderFormPage';
 import { OrderListPage } from './pages/OrderListPage';
 import { ProductFormPage } from './pages/ProductFormPage';
 import { ProductListPage } from './pages/ProductListPage';
+import { ReportsPage } from './pages/ReportsPage';
 
 export const routes: RouteObject[] = [
     { path: '/login', element: <LoginPage /> },
@@ -34,6 +35,7 @@ export const routes: RouteObject[] = [
                     { path: '/orders', element: <OrderListPage /> },
                     { path: '/orders/new', element: <OrderFormPage /> },
                     { path: '/orders/:id', element: <OrderDetailPage /> },
+                    { path: '/reports', element: <ReportsPage /> },
                     { path: '/bulk-loads', element: <BulkLoadPage /> },
                     { path: '/bulk-loads/:id', element: <BulkLoadPage /> },
                 ],

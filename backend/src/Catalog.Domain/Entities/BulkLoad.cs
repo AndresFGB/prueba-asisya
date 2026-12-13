@@ -1,7 +1,7 @@
 namespace Catalog.Domain.Entities;
 
 /// <summary>
-/// Carga masiva de productos (ED-05, R09I). Tabla BulkLoads; el proceso de fondo la toma
+/// Carga masiva de productos u órdenes (ED-05, R09I). Tabla BulkLoads; el proceso de fondo la toma
 /// como cola y el escritor actualiza sus contadores por lote.
 /// </summary>
 public class BulkLoad
@@ -20,7 +20,9 @@ public class BulkLoad
     /// <summary>Origen de la carga; en la entrega 1, <see cref="GeneratorSource"/>.</summary>
     public string Source { get; set; } = string.Empty;
 
-    /// <summary>Cantidad de productos solicitada; mayor que cero.</summary>
+    public BulkLoadTarget Target { get; set; }
+
+    /// <summary>Cantidad de registros solicitada; mayor que cero.</summary>
     public int Requested { get; set; }
 
     /// <summary>Tamaño de cada lote; mayor que cero.</summary>
@@ -32,6 +34,9 @@ public class BulkLoad
 
     public int Inserted { get; set; }
 
+    /// <summary>Registros que no se pudieron crear.</summary>
+    public int Failed { get; set; }
+
     public BulkLoadStatus Status { get; set; }
 
     /// <summary>Réplica que tomó la carga; vacío mientras está Pendiente.</summary>
@@ -42,7 +47,8 @@ public class BulkLoad
     public DateTime? FinishedAt { get; set; }
 
     /// <summary>Registra una carga nueva en estado Pendiente con origen Generador (R05F, D3).</summary>
-    public static BulkLoad Request(int requestedBy, int requested, int batchSize, DateTime requestedAtUtc)
+    public static BulkLoad Request(int requestedBy, int requested, int batchSize, DateTime requestedAtUtc,
+        BulkLoadTarget target = BulkLoadTarget.Productos)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requested);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
@@ -52,6 +58,7 @@ public class BulkLoad
             RequestedBy = requestedBy,
             RequestedAt = requestedAtUtc,
             Source = GeneratorSource,
+            Target = target,
             Requested = requested,
             BatchSize = batchSize,
             TotalBatches = (requested + batchSize - 1) / batchSize,

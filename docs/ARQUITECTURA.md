@@ -183,6 +183,15 @@ erDiagram
         int ConfirmedBatches
         string Status
         string ProcessedBy
+        string Target "Productos u Ordenes"
+        int Failed
+    }
+    BULK_LOADS ||--o{ BULK_LOAD_ERRORS : "registra"
+    BULK_LOAD_ERRORS {
+        bigint ErrorId PK
+        int BulkLoadId FK
+        int Position
+        string Code
     }
 ```
 
@@ -225,6 +234,7 @@ Reglas de la vista:
 
 - Cualquier réplica puede atender la petición y cualquier otra procesar la carga: la tabla de cargas es la cola, y `SKIP LOCKED` evita que dos réplicas tomen la misma (R26NF).
 - Cada lote es una transacción que incluye sus productos y el avance de la carga: si el proceso muere, los lotes confirmados quedan completos y ningún lote queda a medias (R23NF).
+- La generación de órdenes usa la misma cola (`Target`): cada lote bloquea sus productos por identificador, reparte las existencias y confirma órdenes, líneas, errores y avance en una sola transacción (R71F, R43NF).
 - Estados de la entrega 1: Pendiente → En proceso → Completada o Fallida. Cancelar, reintentar, deshacer y retomar tras una caída son de la fase 2.
 - Las consultas del listado usan `async/await` de punta a punta, para no bloquear hilos mientras esperan a la base de datos.
 

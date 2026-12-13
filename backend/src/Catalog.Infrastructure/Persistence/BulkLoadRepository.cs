@@ -15,4 +15,10 @@ public class BulkLoadRepository(CatalogDbContext context) : IBulkLoadRepository
     public Task<BulkLoad?> FindAsync(int bulkLoadId, CancellationToken ct) =>
         context.BulkLoads.AsNoTracking()
             .SingleOrDefaultAsync(load => load.BulkLoadId == bulkLoadId, ct);
+
+    public async Task<IReadOnlyList<BulkLoadError>> ListErrorsAsync(int bulkLoadId, CancellationToken ct) =>
+        await context.BulkLoadErrors.AsNoTracking()
+            .Where(error => error.BulkLoadId == bulkLoadId)
+            .OrderBy(error => error.Position)
+            .ToListAsync(ct);
 }

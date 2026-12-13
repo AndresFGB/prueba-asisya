@@ -7,6 +7,7 @@ using Catalog.Application.Employees;
 using Catalog.Application.Health;
 using Catalog.Application.Orders;
 using Catalog.Application.Products;
+using Catalog.Application.Reports;
 using Catalog.Application.Shippers;
 using Catalog.Application.Suppliers;
 using Catalog.Infrastructure.BulkLoads;
@@ -40,9 +41,11 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IShipperRepository, ShipperRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IReportRepository, ReportRepository>();
         services.AddScoped<IBulkLoadRepository, BulkLoadRepository>();
         services.AddScoped<IBulkLoadQueue, BulkLoadQueue>();
         services.AddScoped<IBulkLoadWriter, BulkLoadWriter>();
+        services.AddScoped<IOrderBulkLoadStore, OrderBulkLoadStore>();
         services.AddSingleton<IRandomSource, SystemRandomSource>();
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
 

@@ -145,6 +145,18 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("ProcessedBy", "character varying", 100),
             new("StartedAt", "timestamp with time zone"),
             new("FinishedAt", "timestamp with time zone"),
+            new("Target", "character varying", 20, Nullable: false, Default: "'Productos'::character varying"),
+            new("Failed", "integer", Nullable: false, Default: "0"),
+        ],
+        ["BulkLoadErrors"] =
+        [
+            new("ErrorId", "bigint", Nullable: false, IsIdentity: true),
+            new("BulkLoadId", "integer", Nullable: false),
+            new("Position", "integer", Nullable: false),
+            new("BatchNumber", "integer", Nullable: false),
+            new("Field", "character varying", 40),
+            new("Code", "character varying", 40, Nullable: false),
+            new("Message", "character varying", 200, Nullable: false),
         ],
     };
 

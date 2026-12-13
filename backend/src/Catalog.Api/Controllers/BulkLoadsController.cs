@@ -6,7 +6,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Catalog.Api.Controllers;
 
-/// <summary>Cargas masivas de productos (R05F, R06F, R28F, R40F).</summary>
+/// <summary>Cargas masivas de productos y de órdenes (R05F, R06F, R28F, R40F, R71F).</summary>
 [ApiController]
 public class BulkLoadsController(BulkLoadService loads) : ControllerBase
 {
@@ -20,12 +20,30 @@ public class BulkLoadsController(BulkLoadService loads) : ControllerBase
         GenerateBulkLoadRequest request,
         CancellationToken cancellationToken)
     {
-        var requestedBy = int.Parse(
-            User.FindFirstValue(JwtRegisteredClaimNames.Sub)!,
-            CultureInfo.InvariantCulture);
+        var result = await loads.RequestAsync(request, UserId(), cancellationToken);
 
-        var result = await loads.RequestAsync(request, requestedBy, cancellationToken);
+        return Respond(result);
+    }
 
+    /// <summary>Registra la generación masiva de órdenes y responde 202 (R71F).</summary>
+    [HttpPost("orders/bulk-loads/generate")]
+    [ProducesResponseType<BulkLoadResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BulkLoadResponse>> GenerateOrders(
+        GenerateBulkLoadRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await loads.RequestOrdersAsync(request, UserId(), cancellationToken);
+
+        return Respond(result);
+    }
+
+    private int UserId() =>
+        int.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!, CultureInfo.InvariantCulture);
+
+    private ActionResult<BulkLoadResponse> Respond(BulkLoadRequestResult result)
+    {
         switch (result.Status)
         {
             case BulkLoadRequestStatus.CountAboveMaximum:
@@ -37,6 +55,10 @@ public class BulkLoadsController(BulkLoadService loads) : ControllerBase
                 return Problem(
                     statusCode: StatusCodes.Status409Conflict,
                     title: "Deben existir las categorías SERVIDORES y CLOUD.");
+            case BulkLoadRequestStatus.MissingSalesData:
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Debe existir al menos un cliente, un vendedor y un producto sin descontinuar.");
             default:
                 var load = result.Load!;
                 return AcceptedAtAction(nameof(Get), new { id = load.BulkLoadId }, load);

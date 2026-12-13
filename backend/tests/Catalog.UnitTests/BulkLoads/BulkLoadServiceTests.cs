@@ -14,6 +14,7 @@ public class BulkLoadServiceTests
 
     private readonly Mock<IBulkLoadRepository> _loads = new(MockBehavior.Strict);
     private readonly Mock<ICategoryRepository> _categories = new(MockBehavior.Strict);
+    private readonly Mock<IOrderBulkLoadStore> _orderStore = new(MockBehavior.Strict);
     private readonly Mock<TimeProvider> _clock = new(MockBehavior.Strict);
 
     public BulkLoadServiceTests()
@@ -99,10 +100,56 @@ public class BulkLoadServiceTests
         Assert.Null(response);
     }
 
+    [Fact]
+    public async Task Order_request_without_sales_data_is_rejected_without_saving()
+    {
+        _orderStore.Setup(store => store.HasSeedDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await Service().RequestOrdersAsync(
+            new GenerateBulkLoadRequest { Count = 10 },
+            requestedBy: 42,
+            CancellationToken.None);
+
+        Assert.Equal(BulkLoadRequestStatus.MissingSalesData, result.Status);
+        _loads.Verify(
+            repository => repository.AddAsync(It.IsAny<BulkLoad>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Order_request_saves_a_pending_load_of_orders()
+    {
+        _orderStore.Setup(store => store.HasSeedDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _loads.Setup(repository => repository.AddAsync(It.IsAny<BulkLoad>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var result = await Service().RequestOrdersAsync(
+            new GenerateBulkLoadRequest { Count = 10 },
+            requestedBy: 42,
+            CancellationToken.None);
+
+        Assert.Equal(BulkLoadRequestStatus.Accepted, result.Status);
+        Assert.Equal("Ordenes", result.Load!.Target);
+    }
+
+    [Fact]
+    public async Task Get_of_a_load_with_failures_includes_its_errors()
+    {
+        _loads.Setup(repository => repository.FindAsync(9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BulkLoad { BulkLoadId = 9, Failed = 1 });
+        _loads.Setup(repository => repository.ListErrorsAsync(9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new BulkLoadError { Position = 3, BatchNumber = 1, Code = "c", Message = "m" }]);
+
+        var response = await Service().GetAsync(9, CancellationToken.None);
+
+        Assert.Equal(3, Assert.Single(response!.Errors).Position);
+    }
+
     private BulkLoadService Service() =>
         new(
             _loads.Object,
             _categories.Object,
+            _orderStore.Object,
             Microsoft.Extensions.Options.Options.Create(new BulkLoadOptions()),
             _clock.Object);
 

@@ -18,6 +18,9 @@ export function AppLayout() {
                     <NavLink to="/orders" className="nav-link">
                         Órdenes
                     </NavLink>
+                    <NavLink to="/reports" className="nav-link">
+                        Reportes
+                    </NavLink>
                     <NavLink to="/suppliers" className="nav-link">
                         Proveedores
                     </NavLink>

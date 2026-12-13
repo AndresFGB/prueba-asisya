@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 0.9  
+**Versión del documento:** 1.0  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -21,6 +21,7 @@
 | 0.7 | 12/12/2026 | Se fija el contrato de las cargas masivas (cuerpo, respuesta, códigos y valores de estado) y se aclara que en la entrega 1 Fallida incluye cargas con lotes confirmados (R05F, R28F, R09I). |
 | 0.8 | 12/12/2026 | Se aclara que el arranque con Docker Compose tiene un único paso previo, copiar `.env.example` a `.env`, porque los secretos no se versionan (R14NF, R08NF). |
 | 0.9 | 12/12/2026 | La carga por lotes debe ser al menos 5 veces (antes 10) más rápida que la inserción uno por uno: en el runner de integración continua la razón medida no alcanzaba 10 (R01NF). |
+| 1.0 | 13/12/2026 | La carga masiva guarda su destino (Target: Productos u Ordenes) para que la generación de ventas reutilice cola, seguimiento y errores; se consulta en `GET /products/bulk-loads/{id}` (R71F, ED-05). |
 
 ## 1. Introducción
 
@@ -314,6 +315,7 @@ Proceso que genera o importa productos por lotes en segundo plano. Existe para s
 | RequestedAt | datetime | Fecha y hora de la solicitud, en UTC. |
 | SourceIp | string | IP desde la que se solicitó (fase 2). |
 | Source | string | Origen de los datos: Generador; en la fase 2, también CSV. |
+| Target | string | Qué genera la carga: Productos u Ordenes (fase 2). |
 | FilePath | string? | Ruta del archivo en el volumen local; solo para CSV (fase 2). |
 | Requested | int | Cantidad de productos solicitada (en la fase 2, también filas del archivo). |
 | BatchSize | int | Tamaño de lote usado. |

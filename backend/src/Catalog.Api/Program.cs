@@ -10,6 +10,7 @@ using Catalog.Application.Customers;
 using Catalog.Application.Employees;
 using Catalog.Application.Orders;
 using Catalog.Application.Products;
+using Catalog.Application.Reports;
 using Catalog.Application.Shippers;
 using Catalog.Application.Suppliers;
 using Catalog.Infrastructure;
@@ -31,9 +32,12 @@ builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<ShipperService>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<BulkLoadService>();
 builder.Services.AddScoped<BulkLoadProcessor>();
 builder.Services.AddScoped<IProductGenerator, ProductGenerator>();
+builder.Services.AddScoped<OrderBulkLoadProcessor>();
+builder.Services.AddScoped<IOrderGenerator, OrderGenerator>();
 builder.Services.AddHostedService<BulkLoadWorker>();
 builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
 {

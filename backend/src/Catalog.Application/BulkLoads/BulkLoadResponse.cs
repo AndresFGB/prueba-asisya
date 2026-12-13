@@ -9,6 +9,8 @@ public sealed class BulkLoadResponse
 
     public string Source { get; init; } = string.Empty;
 
+    public string Target { get; init; } = string.Empty;
+
     public int Requested { get; init; }
 
     public int BatchSize { get; init; }
@@ -19,6 +21,8 @@ public sealed class BulkLoadResponse
 
     public int Inserted { get; init; }
 
+    public int Failed { get; init; }
+
     public string? ProcessedBy { get; init; }
 
     public int RequestedBy { get; init; }
@@ -28,4 +32,14 @@ public sealed class BulkLoadResponse
     public DateTime? StartedAt { get; init; }
 
     public DateTime? FinishedAt { get; init; }
+
+    /// <summary>Como máximo el tope configurado; <see cref="Failed"/> cuenta todos.</summary>
+    public IReadOnlyList<BulkLoadErrorResponse> Errors { get; init; } = [];
 }
+
+public sealed record BulkLoadErrorResponse(
+    int Position,
+    int BatchNumber,
+    string? Field,
+    string Code,
+    string Message);

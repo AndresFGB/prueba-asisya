@@ -37,6 +37,11 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                     b.Property<int>("ConfirmedBatches")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Failed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -69,6 +74,13 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Productos");
+
                     b.Property<int>("TotalBatches")
                         .HasColumnType("integer");
 
@@ -83,7 +95,47 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_BulkLoads_Requested", "\"Requested\" > 0");
 
                             t.HasCheckConstraint("CK_BulkLoads_Status", "\"Status\" IN ('Pendiente','EnProceso','Completada','Fallida')");
+
+                            t.HasCheckConstraint("CK_BulkLoads_Target", "\"Target\" IN ('Productos','Ordenes')");
                         });
+                });
+
+            modelBuilder.Entity("Catalog.Domain.Entities.BulkLoadError", b =>
+                {
+                    b.Property<long>("ErrorId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ErrorId"));
+
+                    b.Property<int>("BatchNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BulkLoadId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Field")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ErrorId");
+
+                    b.HasIndex("BulkLoadId", "Position");
+
+                    b.ToTable("BulkLoadErrors", (string)null);
                 });
 
             modelBuilder.Entity("Catalog.Domain.Entities.Category", b =>
@@ -570,6 +622,15 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("RequestedBy")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Catalog.Domain.Entities.BulkLoadError", b =>
+                {
+                    b.HasOne("Catalog.Domain.Entities.BulkLoad", null)
+                        .WithMany()
+                        .HasForeignKey("BulkLoadId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
