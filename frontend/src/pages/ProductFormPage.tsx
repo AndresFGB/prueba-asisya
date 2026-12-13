@@ -96,7 +96,7 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
     );
 
     return (
-        <form onSubmit={submit} noValidate>
+        <form className="form max-w-2xl sm:grid-cols-2" onSubmit={submit} noValidate>
             <Field id="productName" label="Nombre" error={errors.productName?.message}>
                 <input id="productName" {...register('productName')} />
             </Field>
@@ -126,19 +126,21 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
             {numberField('unitsInStock', 'Existencias')}
             {numberField('unitsOnOrder', 'Unidades en pedido')}
             {numberField('reorderLevel', 'Nivel de reorden')}
-            <div className="field check">
+            <div className="field check sm:col-span-2">
                 <input id="discontinued" type="checkbox" {...register('discontinued')} />
                 <label htmlFor="discontinued">Descontinuado</label>
             </div>
             {failure && (
-                <p className="error" role="alert">
+                <p className="error sm:col-span-2" role="alert">
                     {failure}
                 </p>
             )}
             <button type="submit" disabled={isSubmitting}>
                 Guardar
             </button>
-            <Link to={listUrl}>Cancelar</Link>
+            <Link to={listUrl} className="self-center text-center">
+                Cancelar
+            </Link>
         </form>
     );
 }

@@ -40,14 +40,14 @@ export function LoginPage() {
     });
 
     return (
-        <main>
-            <h1>Iniciar sesión</h1>
+        <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
+            <h1 className="text-center">Iniciar sesión</h1>
             {expired && (
-                <p className="notice" role="status">
+                <p className="notice mb-4" role="status">
                     La sesión venció. Inicie sesión de nuevo.
                 </p>
             )}
-            <form onSubmit={submit} noValidate>
+            <form className="form" onSubmit={submit} noValidate>
                 <Field id="userName" label="Usuario" error={errors.userName?.message}>
                     <input id="userName" autoComplete="username" {...register('userName')} />
                 </Field>

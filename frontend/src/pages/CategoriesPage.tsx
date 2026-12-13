@@ -34,7 +34,7 @@ export function CategoriesPage() {
     return (
         <>
             <h1>Categorías</h1>
-            <form onSubmit={submit} noValidate>
+            <form className="form" onSubmit={submit} noValidate>
                 <Field id="categoryName" label="Nombre" error={errors.categoryName?.message}>
                     <input id="categoryName" {...register('categoryName')} />
                 </Field>
@@ -63,28 +63,34 @@ export function CategoriesPage() {
                     {loadError.message}
                 </p>
             )}
-            <table className="categories">
-                <thead>
-                    <tr>
-                        <th>Imagen</th>
-                        <th>Nombre</th>
-                        <th>Descripción</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {categories?.map((category) => (
-                        <tr key={category.categoryId}>
-                            <td>
-                                {category.picture && (
-                                    <img src={category.picture} alt={category.categoryName} />
-                                )}
-                            </td>
-                            <td>{category.categoryName}</td>
-                            <td>{category.description}</td>
+            <div className="table-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Imagen</th>
+                            <th>Nombre</th>
+                            <th>Descripción</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {categories?.map((category) => (
+                            <tr key={category.categoryId}>
+                                <td>
+                                    {category.picture && (
+                                        <img
+                                            className="h-16 w-16 rounded-lg object-cover"
+                                            src={category.picture}
+                                            alt={category.categoryName}
+                                        />
+                                    )}
+                                </td>
+                                <td>{category.categoryName}</td>
+                                <td>{category.description}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </>
     );
 }

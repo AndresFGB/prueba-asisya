@@ -50,10 +50,12 @@ export function ProductListPage() {
 
     return (
         <>
-            <h1>Productos</h1>
-            <p>
-                <Link to="/products/new">Nuevo producto</Link>
-            </p>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <h1 className="mb-0">Productos</h1>
+                <Link to="/products/new" className="button-primary">
+                    Nuevo producto
+                </Link>
+            </div>
             <form
                 ref={form}
                 className="filters"
@@ -104,44 +106,47 @@ export function ProductListPage() {
                 <p>Cargando…</p>
             ) : (
                 <>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Id</th>
-                                <th>Nombre</th>
-                                <th>Categoría</th>
-                                <th>Precio</th>
-                                <th>Existencias</th>
-                                <th>Descontinuado</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {page.items.map((product) => (
-                                <tr key={product.productId}>
-                                    <td>{product.productId}</td>
-                                    <td>{product.productName}</td>
-                                    <td>{product.categoryName}</td>
-                                    <td>{product.unitPrice?.toFixed(2)}</td>
-                                    <td>{product.unitsInStock}</td>
-                                    <td>{product.discontinued ? 'Sí' : 'No'}</td>
-                                    <td>
-                                        <Link
-                                            to={`/products/${product.productId}/edit`}
-                                            state={{ from: query }}
-                                            aria-label={`Editar ${product.productName}`}
-                                        >
-                                            Editar
-                                        </Link>
-                                    </td>
+                    <div className="table-card">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Id</th>
+                                    <th>Nombre</th>
+                                    <th>Categoría</th>
+                                    <th>Precio</th>
+                                    <th>Existencias</th>
+                                    <th>Descontinuado</th>
+                                    <th>Acciones</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {page.items.map((product) => (
+                                    <tr key={product.productId}>
+                                        <td>{product.productId}</td>
+                                        <td>{product.productName}</td>
+                                        <td>{product.categoryName}</td>
+                                        <td>{product.unitPrice?.toFixed(2)}</td>
+                                        <td>{product.unitsInStock}</td>
+                                        <td>{product.discontinued ? 'Sí' : 'No'}</td>
+                                        <td>
+                                            <Link
+                                                to={`/products/${product.productId}/edit`}
+                                                state={{ from: query }}
+                                                aria-label={`Editar ${product.productName}`}
+                                            >
+                                                Editar
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                     {page.items.length === 0 && <p>No hay productos con esos criterios.</p>}
-                    <div className="pager">
+                    <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
                         <button
                             type="button"
+                            className="button-secondary"
                             disabled={page.page <= 1}
                             onClick={() => goTo(page.page - 1)}
                         >
@@ -153,6 +158,7 @@ export function ProductListPage() {
                         </span>
                         <button
                             type="button"
+                            className="button-secondary"
                             disabled={page.page >= page.totalPages}
                             onClick={() => goTo(page.page + 1)}
                         >

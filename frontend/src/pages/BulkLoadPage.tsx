@@ -53,7 +53,7 @@ export function BulkLoadPage() {
     return (
         <>
             <h1>Generación masiva</h1>
-            <form onSubmit={submit} noValidate>
+            <form className="form" onSubmit={submit} noValidate>
                 <Field id="count" label="Cantidad de productos" error={errors.count?.message}>
                     <input id="count" inputMode="numeric" {...register('count')} />
                 </Field>
@@ -116,7 +116,7 @@ function Progress({ id }: { id: string }) {
     const percent = load ? Math.floor((load.inserted / load.requested) * 100) : 0;
 
     return (
-        <section aria-label="Avance de la carga">
+        <section aria-label="Avance de la carga" className="card mt-6 grid max-w-lg gap-3 p-6">
             <h2>Carga {id}</h2>
             {error && (
                 <p className="error" role="alert">
