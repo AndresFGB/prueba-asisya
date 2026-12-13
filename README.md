@@ -1,73 +1,163 @@
 # Catálogo de productos y categorías
 
-API REST en .NET 10, SPA en React y PostgreSQL. Requisitos en [docs/SRS.md](docs/SRS.md) y diseño en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+Prueba técnica «Desarrollador II»: una API REST en .NET 10, una SPA en React y una base de datos PostgreSQL para administrar un catálogo de productos con carga masiva.
+
+## Qué incluye la entrega 1
+
+- Inicio de sesión del administrador con JWT.
+- Categorías: crear y listar.
+- Productos: crear, consultar, actualizar y eliminar; listado con paginación, filtros, búsqueda y orden.
+- Generación masiva de hasta 100.000 productos, asíncrona y con avance visible.
+- SPA para todo lo anterior.
+- Despliegue con un comando, API escalable en varias réplicas detrás de Nginx, pruebas y CI.
+
+El detalle está en la [especificación de requisitos](docs/SRS.md) (los 73 requisitos de la entrega 1), la [arquitectura](docs/ARQUITECTURA.md) y la [documentación de pruebas](docs/pruebas/README.md).
+
+## Requisitos previos
+
+| Para | Se necesita |
+|---|---|
+| Ejecutar el sistema | [Docker](https://docs.docker.com/get-docker/) con Docker Compose v2, y Git |
+| Además, para desarrollar o probar | [.NET SDK 10.0.405](https://dotnet.microsoft.com/download/dotnet/10.0) (`backend/global.json`) y [Node.js](https://nodejs.org/) 22.22 o superior |
+
+El primer arranque descarga las imágenes base, así que necesita internet.
 
 ## Levantar todo con Docker
 
-Solo se necesita Docker con Compose. Los comandos se ejecutan en la raíz del repositorio.
+1. Clonar el repositorio:
 
-**1. Crear el archivo `.env`** (una sola vez; si ya existe, no lo sobrescriba: agregue lo que falte).
+   ```bash
+   git clone https://github.com/AndresFGB/prueba-asisya.git
+   cd prueba-asisya
+   ```
 
-Linux o macOS:
+2. Copiar el archivo de ejemplo a `.env` (si ya tiene un `.env`, no lo sobrescriba).
 
-```bash
-cp .env.example .env
-```
+   - Linux o macOS: `cp .env.example .env`
+   - Windows (PowerShell): `Copy-Item .env.example .env`
 
-Windows (PowerShell):
+3. Editar `.env` y cambiar estos **tres valores**:
 
-```powershell
-Copy-Item .env.example .env
-```
+   | Variable | Qué poner |
+   |---|---|
+   | `POSTGRES_PASSWORD` | Contraseña de la base, sin `;` ni `$` |
+   | `Jwt__SigningKey` | Texto aleatorio de 32 bytes o más (por ejemplo, `openssl rand -base64 48`) |
+   | `Admin__Password` | Contraseña del administrador, de 8 a 128 caracteres |
 
-**2. Cambiar estos tres valores en `.env`:**
+4. Levantar:
 
-| Variable | Qué es |
-|---|---|
-| `POSTGRES_PASSWORD` | Clave de la base de datos, sin `;` ni `$`. |
-| `Jwt__SigningKey` | Texto aleatorio de 32 bytes o más con el que se firman los tokens. |
-| `Admin__Password` | Contraseña del administrador (8 a 128 caracteres). El usuario es `admin`. |
+   ```bash
+   docker compose up --build
+   ```
 
-La clave de la base y la del administrador se fijan en el primer arranque: cambiarlas después en `.env` no modifica lo ya creado.
+   La primera vez construye las imágenes, crea las tablas y el administrador (servicio `migrate`) y después arranca la API y Nginx.
 
-**3. Levantar:**
+5. Entrar:
 
-```bash
-docker compose up --build
-```
+   - Aplicación: <http://localhost:8080> — usuario `admin` (o `Admin__UserName`) y la contraseña de `Admin__Password`.
+   - Documentación de la API (Swagger): <http://localhost:8080/api/swagger>
+   - Salud: <http://localhost:8080/api/health>
 
-- SPA: <http://localhost:8080>
-- Documentación de la API: <http://localhost:8080/api/swagger>
+La generación masiva necesita que existan las categorías `SERVIDORES` y `CLOUD`: créelas primero en la pantalla **Categorías**. Imágenes incluidas: `/img/categorias/servidores.svg` y `/img/categorias/cloud.svg`.
 
-El puerto se cambia con `WEB_PORT`. `docker compose down` detiene todo y conserva los datos; `docker compose down -v` también los borra.
+La contraseña de la base y la del administrador quedan fijadas en el primer arranque; cambiarlas después en `.env` no las modifica.
 
-## Escalar la API
+Para detener: `docker compose down`. Los datos se conservan; `docker compose down -v` los borra.
+
+## Variables de entorno
+
+Todas se leen de `.env` (plantilla: [`.env.example`](.env.example)).
+
+| Variable | Valor por defecto | Para qué |
+|---|---|---|
+| `POSTGRES_USER`, `POSTGRES_DB` | `catalog` | Usuario y base de datos |
+| `POSTGRES_PASSWORD` | obligatoria | Contraseña de la base |
+| `Jwt__SigningKey` | obligatoria | Firma de los tokens |
+| `Admin__UserName` | `admin` | Administrador que se crea si no hay usuarios |
+| `Admin__Password` | obligatoria | Su contraseña |
+| `WEB_PORT` | `8080` | Puerto de la aplicación |
+| `RATE_LIMIT_GENERAL` | `20r/s` | Límite por cliente en `/api/` |
+| `RATE_LIMIT_LOGIN` | `5r/m` | Límite por cliente en el inicio de sesión |
+| `CLIENT_MAX_BODY_SIZE` | `1m` | Tamaño máximo de una petición |
+| `POSTGRES_PORT` | `5432` | Puerto de la base, solo con `docker-compose.dev.yml` |
+
+## Escalar la API y ver qué réplica responde
+
+Con el sistema levantado:
 
 ```bash
 docker compose up -d --scale api=3
 docker compose restart web
 ```
 
-El reinicio de `web` es necesario porque Nginx resuelve el nombre `api` al arrancar. La cabecera `X-Upstream` de cada respuesta y `docker compose logs web` muestran qué réplica atendió.
+Nginx lee las réplicas al arrancar; por eso hay que reiniciar `web`. Cada respuesta trae la cabecera `X-Upstream` con la réplica que la atendió. Repita esta orden y verá cambiar la dirección:
+
+```bash
+curl -s -o /dev/null -D - http://localhost:8080/api/health
+```
+
+En PowerShell, `curl.exe -s -o NUL -D - http://localhost:8080/api/health`. Los registros (`docker compose logs web`) muestran lo mismo junto con el identificador de cada petición.
+
+Con varias réplicas, una categoría nueva puede tardar hasta 30 s en verse en todas, porque cada una tiene su propia caché.
+
+## Rutas del enunciado
+
+| Ruta del enunciado | Equivale a | Qué hace |
+|---|---|---|
+| `POST /api/Category` | `POST /api/categories` | Crear una categoría |
+| `POST /api/Product` | `POST /api/products/bulk-loads/generate` | Generar productos en forma masiva |
+
+Son la misma operación, con el mismo cuerpo y la misma respuesta. El prefijo `/api` separa la API de las pantallas de la SPA.
+
+## Decisiones de arquitectura
+
+Las completas, con las alternativas descartadas, están en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md#6-decisiones-de-arquitectura).
+
+| Decisión | Por qué |
+|---|---|
+| Arquitectura limpia, un proyecto por capa | El compilador vigila que las dependencias apunten hacia dentro |
+| PostgreSQL | `COPY` para insertar en masa, `SKIP LOCKED` para repartir trabajo e índices de trigramas para buscar |
+| Carga masiva asíncrona, con la tabla de cargas como cola | Responde en menos de un segundo, no pierde cargas registradas, reparte entre réplicas y no agrega infraestructura |
+| Lotes con una transacción cada uno | Una interrupción no deja lotes a medias |
+| Nginx como única entrada | Un solo origen, límite de tasa global y escalado sin cambiar la API |
+| JWT sin estado y rutas protegidas por defecto | Cualquier réplica valida el token y un olvido no deja una ruta abierta |
+| Caché en memoria de 30 s por réplica | Basta para esta entrega sin sumar un servicio |
+| Migraciones en un servicio aparte | Las réplicas no compiten por crear el esquema |
+| Integración con PostgreSQL real (Testcontainers) | Se prueba contra el mismo motor que se usa |
+
+## Escalado horizontal en la nube
+
+No está implementado; así se haría:
+
+1. **Imágenes** publicadas desde el CI en un registro de contenedores (Azure Container Registry, Amazon ECR).
+2. **API** en un servicio de contenedores con autoescalado por CPU y peticiones (Azure Container Apps, Amazon ECS o Kubernetes), detrás de un balanceador administrado con TLS. No guarda sesión, así que se agregan o quitan réplicas sin afinidad.
+3. **SPA** como archivos estáticos en una CDN, en el mismo dominio que la API.
+4. **Base de datos** PostgreSQL administrada, con copias de seguridad y réplicas de lectura para los listados. El tamaño del pool por réplica se ajusta para que `réplicas × pool` no supere `max_connections`.
+5. **Caché compartida** (Redis) en lugar de la memoria de cada réplica, para invalidar en todas a la vez.
+6. **Archivos** (imágenes y, más adelante, CSV) en almacenamiento de objetos.
+7. **Migraciones** como paso del despliegue, y secretos en un gestor de secretos.
+8. **Límite de tasa** en el balanceador o la puerta de enlace, que ve todo el tráfico.
+
+La generación masiva ya se reparte entre réplicas con `SKIP LOCKED`; si creciera mucho, los procesos de carga se separarían de los que atienden peticiones.
 
 ## Desarrollo sin contenedores
 
-El archivo `docker-compose.dev.yml` publica la base en `127.0.0.1`:
+La base sigue en Docker. La API no lee `.env`: sus secretos se guardan una vez en User Secrets, con la contraseña de la base igual a `POSTGRES_PASSWORD`.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
-```
 
-La API lee la cadena de conexión y los secretos de User Secrets o de variables de entorno (vea `.env.example`):
-
-```bash
 cd backend
-dotnet tool restore
-dotnet ef database update --project src/Catalog.Infrastructure --startup-project src/Catalog.Api
+dotnet user-secrets set "ConnectionStrings:Catalog" "Host=localhost;Port=5432;Database=catalog;Username=catalog;Password=SU_CLAVE_DE_BASE" --project src/Catalog.Api
+dotnet user-secrets set "Jwt:SigningKey" "SU_TEXTO_ALEATORIO_DE_32_BYTES_O_MAS" --project src/Catalog.Api
+dotnet user-secrets set "Admin:UserName" "admin" --project src/Catalog.Api
+dotnet user-secrets set "Admin:Password" "SU_CLAVE_DE_ADMINISTRADOR" --project src/Catalog.Api
+
+dotnet run --project src/Catalog.Api -- migrate   # crea las tablas y el administrador, y termina
 dotnet run --project src/Catalog.Api
 ```
 
-Y la SPA, en <http://localhost:5173>:
+En otra terminal:
 
 ```bash
 cd frontend
@@ -75,9 +165,51 @@ npm ci
 npm run dev
 ```
 
+La SPA queda en <http://localhost:5173> y la API en <http://localhost:5092>.
+
 ## Pruebas
 
+Automatizadas (las mismas que corre el CI). Las de integración necesitan Docker en marcha. En Windows PowerShell 5.1, escriba `;` en lugar de `&&`.
+
 ```bash
-cd backend && dotnet test   # las de integración necesitan Docker encendido
-cd frontend && npm test
+cd backend && dotnet test
 ```
+
+```bash
+cd frontend && npm ci && npm test
+```
+
+Cobertura: `dotnet test --collect:"XPlat Code Coverage"` en `backend/` y `npm run coverage` en `frontend/`.
+
+Las siguientes prueban el sistema desplegado. **Úselas en un proyecto de compose aparte**, porque crean datos o detienen la base. En Linux, macOS o Git Bash:
+
+```bash
+export COMPOSE_PROJECT_NAME=catalog-pruebas WEB_PORT=8088
+docker compose up -d --build
+
+# Recorrido en el navegador (Microsoft Edge), sobre la base vacía
+cd frontend && npm ci && BASE_URL=http://localhost:8088 ADMIN_PASSWORD='SU_CLAVE_DE_ADMINISTRADOR' npm run e2e && cd ..
+
+# Réplicas, límite de tasa y caída de la base
+docker compose restart web
+WEB_URL=http://localhost:8088 bash docker/pruebas/verificar-despliegue.sh
+
+# Borrar los datos de estas pruebas
+docker compose down -v
+```
+
+**Rendimiento con k6** (unos 6 minutos). Necesita exactamente 100.000 productos y un límite de tasa alto, para medir la API y no el límite. Con la base vacía:
+
+```bash
+RATE_LIMIT_GENERAL=100000r/s docker compose up -d
+```
+
+En <http://localhost:8088>, cree las categorías `SERVIDORES` y `CLOUD`, genere 100.000 productos y espere a que termine. Después:
+
+```bash
+docker run --rm -i --network catalog-pruebas_default -e BASE_URL=http://web grafana/k6 run - < backend/tests/perf/list-products.js
+```
+
+En Git Bash, anteponga `MSYS_NO_PATHCONV=1`. Al terminar, `docker compose down -v` y `unset COMPOSE_PROJECT_NAME WEB_PORT`.
+
+Los resultados de la última ejecución están en el [informe de finalización](docs/pruebas/04-informe-finalizacion.md).
