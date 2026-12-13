@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { listCategories } from '../api/categories';
-import { listProducts, type Product } from '../api/products';
+import { exportProducts, listProducts, type Product } from '../api/products';
+import { toApiError } from '../api/errors';
 import { DeleteProductForm } from '../components/DeleteProductForm';
 import { Field } from '../components/Field';
 import { useResource } from '../components/useResource';
+import { saveFile } from '../products/saveFile';
 import { FILTER_NAMES, readFilters, toSearchParams, type Filters } from '../products/listParams';
 
 export function ProductListPage() {
@@ -18,6 +20,24 @@ export function ProductListPage() {
     );
     const { data: page, error, reload } = useResource(load);
     const [deleting, setDeleting] = useState<Product>();
+
+    const [exporting, setExporting] = useState(false);
+    const [exportFailure, setExportFailure] = useState('');
+
+    /** Los criterios aplicados, sin la página: salen todos (R53F). */
+    const download = async () => {
+        const filters = new URLSearchParams(query);
+        filters.delete('page');
+        setExportFailure('');
+        setExporting(true);
+        try {
+            saveFile(await exportProducts(filters), 'productos.csv');
+        } catch (error) {
+            setExportFailure(toApiError(error).message);
+        } finally {
+            setExporting(false);
+        }
+    };
 
     // La URL manda: al volver «atrás», los controles muestran los criterios de esa consulta.
     useEffect(() => {
@@ -54,9 +74,19 @@ export function ProductListPage() {
         <>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="mb-0">Productos</h1>
-                <Link to="/products/new" className="button-primary">
-                    Nuevo producto
-                </Link>
+                <div className="flex flex-wrap gap-3">
+                    <button
+                        type="button"
+                        className="button-secondary"
+                        disabled={exporting}
+                        onClick={download}
+                    >
+                        {exporting ? 'Exportando…' : 'Exportar CSV'}
+                    </button>
+                    <Link to="/products/new" className="button-primary">
+                        Nuevo producto
+                    </Link>
+                </div>
             </div>
             <form
                 ref={form}
@@ -99,6 +129,12 @@ export function ProductListPage() {
                 </Field>
                 <button type="submit">Buscar</button>
             </form>
+
+            {exportFailure && (
+                <p className="error" role="alert">
+                    {exportFailure}
+                </p>
+            )}
 
             {deleting && (
                 <DeleteProductForm

@@ -66,3 +66,9 @@ export async function updateProduct(id: string, product: ProductInput, version: 
 export async function deleteProduct(id: number, reason: string) {
     await http.delete(`/products/${id}`, { params: { reason } });
 }
+
+/** La descarga pasa por axios porque el token viaja en la cabecera. */
+export async function exportProducts(params: URLSearchParams) {
+    const { data } = await http.get<Blob>('/products/export', { params, responseType: 'blob' });
+    return data;
+}

@@ -17,7 +17,7 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
 
     private const string CopySql = """
         COPY "Products"
-            ("ProductName","CategoryId","QuantityPerUnit","UnitPrice",
+            ("ProductName","CategoryId","SupplierId","QuantityPerUnit","UnitPrice",
              "UnitsInStock","UnitsOnOrder","ReorderLevel","Discontinued","BulkLoadId",
              "LoadPosition","CreatedBy","CreatedAt")
         FROM STDIN (FORMAT BINARY)
@@ -40,10 +40,13 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
         return renewed == 0 ? null : await owned.Select(load => load.CancelRequested).SingleAsync(ct);
     }
 
-    public async Task WriteBatchAsync(BulkBatch batch, IReadOnlyList<Product> products, CancellationToken ct)
+    public async Task WriteBatchAsync(
+        BulkBatch batch,
+        IReadOnlyList<Product> products,
+        IReadOnlyList<BulkLoadError> rejected,
+        CancellationToken ct)
     {
         if (products.Any(product => product.CategoryId is null
-            || product.QuantityPerUnit is null
             || product.UnitPrice is null
             || product.UnitsInStock is null
             || product.UnitsOnOrder is null
@@ -71,23 +74,25 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
             return;
         }
 
-        var errors = new List<BulkLoadError>();
+        var errors = rejected
+            .Select(error => Error(batch, error.Position, error.Field, error.Code, error.Message))
+            .ToList();
         var inserted = await CopyIsolatingAsync(transaction, batch, products, 0, products.Count, errors, ct);
-        var failed = products.Count - inserted;
+        var failed = products.Count - inserted + rejected.Count;
 
         // Un lote sin ninguna fila válida no queda confirmado: se puede reintentar.
-        var rejected = inserted == 0 && failed > 0;
+        var unconfirmed = inserted == 0 && failed > 0;
         await context.Database.ExecuteSqlInterpolatedAsync(
             $"""
             UPDATE "BulkLoads"
             SET "Inserted" = "Inserted" + {inserted}, "Failed" = "Failed" + {failed},
-                "DoneBatches" = CASE WHEN {rejected}
+                "DoneBatches" = CASE WHEN {unconfirmed}
                     THEN array_remove("DoneBatches", {batch.Number}) ELSE "DoneBatches" END,
-                "ConfirmedBatches" = "ConfirmedBatches" - CASE WHEN {rejected} THEN 1 ELSE 0 END
+                "ConfirmedBatches" = "ConfirmedBatches" - CASE WHEN {unconfirmed} THEN 1 ELSE 0 END
             WHERE "BulkLoadId" = {batch.BulkLoadId}
             """,
             ct);
-        await SaveErrorsAsync(batch, errors, ct);
+        await SaveErrorsAsync(batch, [.. errors.OrderBy(error => error.Position)], ct);
         await transaction.CommitAsync(ct);
     }
 
@@ -199,7 +204,16 @@ public class BulkLoadWriter(CatalogDbContext context) : IBulkLoadWriter
             await importer.StartRowAsync(ct);
             await importer.WriteAsync(product.ProductName, NpgsqlDbType.Varchar, ct);
             await importer.WriteAsync(product.CategoryId!.Value, NpgsqlDbType.Integer, ct);
-            await importer.WriteAsync(product.QuantityPerUnit!, NpgsqlDbType.Varchar, ct);
+            await WriteNullableAsync(importer, product.SupplierId, NpgsqlDbType.Integer, ct);
+            if (product.QuantityPerUnit is { } quantity)
+            {
+                await importer.WriteAsync(quantity, NpgsqlDbType.Varchar, ct);
+            }
+            else
+            {
+                await importer.WriteNullAsync(ct);
+            }
+
             await importer.WriteAsync(product.UnitPrice!.Value, NpgsqlDbType.Numeric, ct);
             await importer.WriteAsync(product.UnitsInStock!.Value, NpgsqlDbType.Smallint, ct);
             await importer.WriteAsync(product.UnitsOnOrder!.Value, NpgsqlDbType.Smallint, ct);

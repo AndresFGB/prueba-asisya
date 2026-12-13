@@ -14,6 +14,10 @@ public class BulkLoadOptionsValidator : IValidateOptions<BulkLoadOptions>
             (nameof(options.PollIntervalMilliseconds), options.PollIntervalMilliseconds),
             (nameof(options.LeaseSeconds), options.LeaseSeconds))
             .ToList();
+        if (string.IsNullOrWhiteSpace(options.ImportDirectory))
+        {
+            errors.Add($"{BulkLoadOptions.SectionName}:{nameof(options.ImportDirectory)} es obligatorio.");
+        }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }

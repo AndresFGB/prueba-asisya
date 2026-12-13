@@ -226,6 +226,9 @@ public class AuditApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         public Task<ProductListResult> ListAsync(ProductListFilter filter, CancellationToken cancellationToken) =>
             inner.ListAsync(filter, cancellationToken);
 
+        public IAsyncEnumerable<Product> StreamAsync(ProductListFilter filter, CancellationToken cancellationToken) =>
+            inner.StreamAsync(filter, cancellationToken);
+
         public Task<Product?> FindWithCategoryAsync(int productId, CancellationToken cancellationToken) =>
             inner.FindWithCategoryAsync(productId, cancellationToken);
 

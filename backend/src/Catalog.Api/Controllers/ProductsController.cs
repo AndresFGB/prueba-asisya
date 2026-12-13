@@ -9,7 +9,7 @@ namespace Catalog.Api.Controllers;
 
 [ApiController]
 [Route("products")]
-public class ProductsController(ProductService products) : ControllerBase
+public class ProductsController(ProductService products, ProductExportService export) : ControllerBase
 {
     /// <summary>Crea un producto (R04F).</summary>
     [HttpPost]
@@ -49,6 +49,17 @@ public class ProductsController(ProductService products) : ControllerBase
         }
 
         return page;
+    }
+
+    /// <summary>CSV de todos los productos con los filtros y el orden del listado, en flujo (R35F).</summary>
+    [HttpGet("export")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task Export([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
+    {
+        Response.ContentType = "text/csv; charset=utf-8";
+        Response.Headers.ContentDisposition = "attachment; filename=\"productos.csv\"";
+        await export.WriteAsync(query, Response.Body, cancellationToken);
     }
 
     /// <summary>Detalle del producto con la imagen de su categoría (R11F).</summary>

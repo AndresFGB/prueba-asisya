@@ -141,6 +141,7 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("RequestedBy", "integer", Nullable: false),
             new("RequestedAt", "timestamp with time zone", Nullable: false),
             new("Source", "character varying", 20, Nullable: false),
+            new("FilePath", "character varying", 260),
             new("Requested", "integer", Nullable: false),
             new("BatchSize", "integer", Nullable: false),
             new("TotalBatches", "integer", Nullable: false),

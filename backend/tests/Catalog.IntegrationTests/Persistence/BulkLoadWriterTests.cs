@@ -29,6 +29,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
                         NewProduct(seed.BulkLoadId, seed.ServersId, "Switch 24 puertos 1 GbE"),
                         NewProduct(seed.BulkLoadId, seed.CloudId, "Respaldo en la nube 100 GB"),
                     ],
+                    [],
                     CancellationToken.None);
             }
 
@@ -54,6 +55,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
                     NewProduct(seed.BulkLoadId, seed.ServersId, new string('x', 41)),
                     NewProduct(seed.BulkLoadId, seed.ServersId, "Switch 24 puertos 1 GbE"),
                 ],
+                [],
                 CancellationToken.None);
 
             Assert.Equal(2, await CountProductsAsync(connectionString, seed.BulkLoadId));
@@ -78,6 +80,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
                 await writer.WriteBatchAsync(
                     Batch(seed.BulkLoadId),
                     [NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB")],
+                    [],
                     CancellationToken.None);
             }
 
@@ -102,6 +105,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
                 await Assert.ThrowsAsync<ArgumentException>(() => writer.WriteBatchAsync(
                     Batch(seed.BulkLoadId),
                     [product],
+                    [],
                     CancellationToken.None));
             }
 
@@ -120,6 +124,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
             await new BulkLoadWriter(context).WriteBatchAsync(
                 Batch(seed.BulkLoadId) with { Owner = "otra" },
                 [NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB")],
+                [],
                 CancellationToken.None);
 
             Assert.Equal(0, await CountProductsAsync(connectionString, seed.BulkLoadId));

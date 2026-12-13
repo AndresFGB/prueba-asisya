@@ -16,9 +16,14 @@ public interface IBulkLoadWriter
 
     /// <summary>
     /// Inserta el lote y avanza la carga en una transacción (R23NF). Las filas que la base rechaza
-    /// se aíslan y registran (R45NF). Un lote ya confirmado no se repite (R25NF).
+    /// se aíslan y registran (R45NF), junto con las que ya rechazó la fuente (R30F). Un lote ya
+    /// confirmado no se repite (R25NF).
     /// </summary>
-    Task WriteBatchAsync(BulkBatch batch, IReadOnlyList<Product> products, CancellationToken ct);
+    Task WriteBatchAsync(
+        BulkBatch batch,
+        IReadOnlyList<Product> products,
+        IReadOnlyList<BulkLoadError> rejected,
+        CancellationToken ct);
 
     /// <summary>El lote completo falló: queda pendiente y se cuentan sus registros (R30F).</summary>
     Task FailBatchAsync(BulkBatch batch, string code, string message, CancellationToken ct);

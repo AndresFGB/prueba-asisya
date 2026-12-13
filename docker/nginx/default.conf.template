@@ -37,6 +37,20 @@ server {
         proxy_pass http://api_backend;
     }
 
+    # Solo la importación admite archivos grandes (R34F).
+    location ~* ^/api/products/bulk-loads/import/*$ {
+        limit_req zone=general burst=40 delay=20;
+        client_max_body_size ${IMPORT_MAX_BODY_SIZE};
+        proxy_pass http://api_backend;
+    }
+
+    # La exportación pasa en flujo, sin acumularse en Nginx (R35F, R27NF).
+    location ~* ^/api/products/export/*$ {
+        limit_req zone=general burst=40 delay=20;
+        proxy_buffering off;
+        proxy_pass http://api_backend;
+    }
+
     location /api/ {
         # Las primeras 20 pasan sin espera; las siguientes se frenan al ritmo y, pasadas 40, 429.
         limit_req zone=general burst=40 delay=20;

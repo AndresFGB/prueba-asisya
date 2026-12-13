@@ -32,8 +32,9 @@ public class BulkLoadProcessorTests
                 Enumerable.Range(0, count).Select(_ => new Product()).ToArray());
         Lease(false);
         _writer.Setup(writer => writer.WriteBatchAsync(
-                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
-            .Callback<BulkBatch, IReadOnlyList<Product>, CancellationToken>((batch, products, _) =>
+                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<Product>>(),
+                It.IsAny<IReadOnlyList<BulkLoadError>>(), It.IsAny<CancellationToken>()))
+            .Callback<BulkBatch, IReadOnlyList<Product>, IReadOnlyList<BulkLoadError>, CancellationToken>((batch, products, _, _) =>
             {
                 Assert.Equal(batch.FirstRow, products[0].LoadPosition);
                 _written.Add(batch);
@@ -82,6 +83,7 @@ public class BulkLoadProcessorTests
         _writer.Setup(writer => writer.WriteBatchAsync(
                 It.Is<BulkBatch>(batch => batch.Number == 2),
                 It.IsAny<IReadOnlyList<Product>>(),
+                It.IsAny<IReadOnlyList<BulkLoadError>>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException());
 
@@ -96,7 +98,8 @@ public class BulkLoadProcessorTests
     public async Task Shutting_down_leaves_the_load_as_it_is()
     {
         _writer.Setup(writer => writer.WriteBatchAsync(
-                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
+                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<Product>>(),
+                It.IsAny<IReadOnlyList<BulkLoadError>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
 
         await Assert.ThrowsAsync<OperationCanceledException>(
@@ -131,11 +134,37 @@ public class BulkLoadProcessorTests
         VerifyFinished(Times.Once());
     }
 
+    [Fact]
+    public async Task The_source_of_the_load_is_used_without_knowing_its_format()
+    {
+        IReadOnlyList<Product> products = [new Product()];
+        IReadOnlyList<BulkLoadError> rejected = [new() { Position = 3 }];
+        var reader = new Mock<IProductReader>();
+        reader.Setup(r => r.ReadAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(new ProductBatch(products, rejected));
+        var other = new Mock<IProductSource>();
+        other.SetupGet(source => source.Source).Returns("JSON");
+        var load = Load();
+        (load.Source, load.Requested, load.TotalBatches) = ("JSON", 2, 1);
+        other.Setup(source => source.Open(load)).Returns(reader.Object);
+        _writer.Setup(writer => writer.WriteBatchAsync(
+                It.IsAny<BulkBatch>(), products, rejected, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        await Processor(other.Object).ProcessAsync(load, CancellationToken.None);
+
+        Assert.Equal(load.RequestedBy, products[0].CreatedBy);
+        _writer.Verify(
+            writer => writer.WriteBatchAsync(It.IsAny<BulkBatch>(), products, rejected, It.IsAny<CancellationToken>()),
+            Times.Once);
+        reader.Verify(r => r.DisposeAsync(), Times.Once);
+    }
+
     private BulkLoadProcessor Service() =>
+        Processor(new GeneratorProductSource(_categories.Object, _generator.Object, _random.Object));
+
+    private BulkLoadProcessor Processor(IProductSource source) =>
         new(
-            _categories.Object,
-            _generator.Object,
-            _random.Object,
+            [source],
             _writer.Object,
             Microsoft.Extensions.Options.Options.Create(new BulkLoadOptions()),
             _clock.Object);
@@ -153,6 +182,7 @@ public class BulkLoadProcessorTests
         new()
         {
             BulkLoadId = 5,
+            Source = BulkLoad.GeneratorSource,
             Status = BulkLoadStatus.EnProceso,
             ProcessedBy = "r1",
             Seed = 77,

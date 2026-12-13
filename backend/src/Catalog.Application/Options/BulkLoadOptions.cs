@@ -17,4 +17,7 @@ public class BulkLoadOptions
     public int LeaseSeconds { get; set; } = 30;
 
     public string ReplicaName { get; set; } = string.Empty;
+
+    /// <summary>Carpeta de los archivos importados; las réplicas deben compartirla (R34F, R24NF).</summary>
+    public string ImportDirectory { get; set; } = "imports";
 }

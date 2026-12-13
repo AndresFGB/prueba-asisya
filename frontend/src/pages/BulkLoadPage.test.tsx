@@ -219,4 +219,47 @@ describe('BulkLoadPage', () => {
         });
         expect(screen.getByText(/97 productos eliminados y 3 descontinuados/)).toBeDefined();
     });
+
+    const upload = async (name: string) => {
+        const file = new File(['ProductName,CategoryId\nx,1\n'], name);
+        fireEvent.change(screen.getByLabelText('Archivo CSV'), { target: { files: [file] } });
+        fireEvent.submit(screen.getByRole('form', { name: 'Importar CSV' }));
+        await advance();
+    };
+
+    it('sube un CSV y muestra la carga que resulta', async () => {
+        let current: unknown;
+        const requests = fakeApi((r) => {
+            if (r.method === 'post') {
+                current = load('Pendiente', 0);
+                return [202, current];
+            }
+            return [200, isList(r) ? pageOf(...(current ? [current] : [])) : current];
+        });
+        await open('/bulk-loads');
+
+        await upload('datos.CSV');
+
+        const post = requests.find((r) => r.method === 'post')!;
+        expect(post.url).toBe('/products/bulk-loads/import');
+        expect((post.data as FormData).get('file')).toBeInstanceOf(File);
+        expect(screen.getByRole('link', { name: 'Carga 3' })).toBeDefined();
+        expect(screen.getByRole('status').textContent).toContain('Pendiente: 0 %');
+    });
+
+    it('no envía un archivo de otra extensión y explica el rechazo de la API', async () => {
+        const requests = fakeApi((r) =>
+            r.method === 'post'
+                ? [400, { errors: { file: ['Faltan las columnas: CategoryId.'] } }]
+                : [200, pageOf()],
+        );
+        await open('/bulk-loads');
+
+        await upload('datos.xlsx');
+        expect(screen.getByText('Elija un archivo .csv.')).toBeDefined();
+        expect(requests.filter((r) => r.method === 'post')).toHaveLength(0);
+
+        await upload('datos.csv');
+        expect(screen.getByText('Faltan las columnas: CategoryId.')).toBeDefined();
+    });
 });

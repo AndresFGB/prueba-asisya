@@ -12,6 +12,22 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
         ProductListFilter filter,
         CancellationToken cancellationToken)
     {
+        var query = Matching(filter);
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await Ordered(query, filter)
+            .Skip(filter.Offset)
+            .Take(filter.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return new ProductListResult(items, totalCount);
+    }
+
+    public IAsyncEnumerable<Product> StreamAsync(ProductListFilter filter, CancellationToken cancellationToken) =>
+        Ordered(Matching(filter), filter).AsAsyncEnumerable();
+
+    private IQueryable<Product> Matching(ProductListFilter filter)
+    {
         var query = context.Products.AsNoTracking()
             .Include(product => product.Category)
             .Include(product => product.Supplier)
@@ -44,9 +60,12 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
             query = query.Where(product => EF.Functions.ILike(product.ProductName, pattern, LikePatterns.Escape));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        return query;
+    }
 
-        var ordered = (filter.SortField, filter.SortDirection) switch
+    private static IQueryable<Product> Ordered(IQueryable<Product> query, ProductListFilter filter)
+    {
+        return (filter.SortField, filter.SortDirection) switch
         {
             (ProductSortField.Name, ProductSortDirection.Ascending) =>
                 query.OrderBy(product => product.ProductName).ThenBy(product => product.ProductId),
@@ -58,13 +77,6 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
                 query.OrderByDescending(product => product.UnitPrice).ThenByDescending(product => product.ProductId),
             _ => query.OrderBy(product => product.ProductId),
         };
-
-        var items = await ordered
-            .Skip(filter.Offset)
-            .Take(filter.PageSize)
-            .ToListAsync(cancellationToken);
-
-        return new ProductListResult(items, totalCount);
     }
 
     public Task<Product?> FindWithCategoryAsync(int productId, CancellationToken cancellationToken) =>

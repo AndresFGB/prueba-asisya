@@ -87,20 +87,8 @@ public sealed class ProductService(
             };
         }
 
-        _ = ProductSorting.TryParseField(query.SortBy, out var sortField);
-        _ = ProductSorting.TryParseDirection(query.SortDirection, out var sortDirection);
-
         var found = await products.ListAsync(
-            new ProductListFilter(
-                (int)offset,
-                query.PageSize,
-                query.CategoryId,
-                query.SupplierId,
-                query.MinPrice,
-                query.MaxPrice,
-                NormalizeSearch(query.Search),
-                sortField,
-                sortDirection),
+            query.ToFilter((int)offset, query.PageSize),
             cancellationToken);
 
         return new PagedResponse<ProductResponse>
@@ -251,7 +239,4 @@ public sealed class ProductService(
 
     private async Task<Supplier?> FindSupplierAsync(int? supplierId, CancellationToken cancellationToken) =>
         supplierId is { } id ? await suppliers.FindByIdAsync(id, cancellationToken) : null;
-
-    private static string? NormalizeSearch(string? search) =>
-        string.IsNullOrWhiteSpace(search) ? null : search.Trim();
 }

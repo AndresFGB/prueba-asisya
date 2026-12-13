@@ -8,6 +8,9 @@ public interface IProductRepository
     /// <summary>Página del listado y total con los mismos filtros (R07F).</summary>
     Task<ProductListResult> ListAsync(ProductListFilter filter, CancellationToken cancellationToken);
 
+    /// <summary>Todos los productos del filtro, en su orden y de uno en uno; ignora la página (R35F).</summary>
+    IAsyncEnumerable<Product> StreamAsync(ProductListFilter filter, CancellationToken cancellationToken);
+
     /// <summary>Solo lectura, con la categoría cargada.</summary>
     Task<Product?> FindWithCategoryAsync(int productId, CancellationToken cancellationToken);
 

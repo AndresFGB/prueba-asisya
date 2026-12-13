@@ -275,7 +275,11 @@ public class BulkLoadControlTests(PostgresFixture fixture) : IAsyncLifetime
             public Task<bool?> RenewLeaseAsync(int bulkLoadId, string owner, DateTime leaseUntil, CancellationToken ct) =>
                 inner.RenewLeaseAsync(bulkLoadId, owner, leaseUntil, ct);
 
-            public async Task WriteBatchAsync(BulkBatch batch, IReadOnlyList<Product> products, CancellationToken ct)
+            public async Task WriteBatchAsync(
+                BulkBatch batch,
+                IReadOnlyList<Product> products,
+                IReadOnlyList<BulkLoadError> rejected,
+                CancellationToken ct)
             {
                 if (batch.Number == script.FailBatch && Interlocked.Exchange(ref script._done, 1) == 0)
                 {
@@ -288,7 +292,7 @@ public class BulkLoadControlTests(PostgresFixture fixture) : IAsyncLifetime
                     throw new OperationCanceledException("Caída forzada.");
                 }
 
-                await inner.WriteBatchAsync(batch, products, ct);
+                await inner.WriteBatchAsync(batch, products, rejected, ct);
 
                 if (batch.Number == script.PauseAfterBatch)
                 {

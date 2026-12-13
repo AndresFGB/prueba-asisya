@@ -1,4 +1,3 @@
-using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Domain.Entities;
 using Microsoft.Extensions.Options;
@@ -9,21 +8,17 @@ namespace Catalog.Application.BulkLoads;
 /// Procesa los lotes pendientes de una carga ya tomada y deja el estado final (R05F, R23NF, R24NF).
 /// </summary>
 public sealed class BulkLoadProcessor(
-    ICategoryRepository categories,
-    IProductGenerator generator,
-    IRandomSourceFactory random,
+    IEnumerable<IProductSource> sources,
     IBulkLoadWriter writer,
     IOptions<BulkLoadOptions> options,
     TimeProvider clock)
 {
     public const string BatchFailed = "LoteFallido";
-    public const string MissingCategories = "SinCategorias";
 
     public async Task ProcessAsync(BulkLoad load, CancellationToken ct)
     {
         var owner = load.ProcessedBy!;
-        var servers = await categories.FindByNameAsync(BulkLoadCategories.ServersName, ct);
-        var cloud = await categories.FindByNameAsync(BulkLoadCategories.CloudName, ct);
+        await using var reader = sources.Single(source => source.Source == load.Source).Open(load);
 
         foreach (var number in load.PendingBatches())
         {
@@ -50,17 +45,15 @@ public sealed class BulkLoadProcessor(
                 load.SizeOf(number),
                 options.Value.MaxErrors);
 
-            if (servers is null || cloud is null)
-            {
-                await writer.FailBatchAsync(
-                    batch, MissingCategories, "Faltan las categorías SERVIDORES y CLOUD.", ct);
-                continue;
-            }
-
             try
             {
-                var products = Generate(load, batch, new(servers.CategoryId, cloud.CategoryId));
-                await writer.WriteBatchAsync(batch, products, ct);
+                var read = await reader.ReadAsync(number, ct);
+                Sign(load, read.Products);
+                await writer.WriteBatchAsync(batch, read.Products, read.Rejected, ct);
+            }
+            catch (ProductSourceException exception)
+            {
+                await writer.FailBatchAsync(batch, exception.Code, exception.Message, ct);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -73,21 +66,14 @@ public sealed class BulkLoadProcessor(
         await writer.FinishAsync(load.BulkLoadId, owner, clock.GetUtcNow().UtcDateTime, ct);
     }
 
-    private IReadOnlyList<Product> Generate(BulkLoad load, BulkBatch batch, BulkLoadCategories ids)
+    /// <summary>Autoría: el lote no deja un evento por producto (R08I, R22F).</summary>
+    private void Sign(BulkLoad load, IReadOnlyList<Product> products)
     {
-        // Misma semilla y lote, mismos productos (R24NF).
-        var seed = unchecked(((load.Seed ?? load.BulkLoadId) * 397) ^ batch.Number);
-        var products = generator.Generate(batch.Size, load.BulkLoadId, ids, random.Create(seed));
-
-        // Autoría y posición: el lote no deja un evento por producto (R08I, R22F).
         var createdAt = clock.GetUtcNow().UtcDateTime;
-        for (var index = 0; index < products.Count; index++)
+        foreach (var product in products)
         {
-            products[index].CreatedBy = load.RequestedBy;
-            products[index].CreatedAt = createdAt;
-            products[index].LoadPosition = batch.FirstRow + index;
+            product.CreatedBy = load.RequestedBy;
+            product.CreatedAt = createdAt;
         }
-
-        return products;
     }
 }

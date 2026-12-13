@@ -33,6 +33,7 @@ public class BulkLoadPerformanceTests(PostgresFixture fixture, ITestOutputHelper
                 await new BulkLoadWriter(context).WriteBatchAsync(
                     Batch(seed.BulkLoadId, 1),
                     generator.Generate(100, seed.BulkLoadId, categories, random),
+                    [],
                     CancellationToken.None);
             }
 
@@ -43,10 +44,12 @@ public class BulkLoadPerformanceTests(PostgresFixture fixture, ITestOutputHelper
                 await writer.WriteBatchAsync(
                     Batch(seed.BulkLoadId, 2),
                     batchProducts.Take(5_000).ToArray(),
+                    [],
                     CancellationToken.None);
                 await writer.WriteBatchAsync(
                     Batch(seed.BulkLoadId, 3),
                     batchProducts.Skip(5_000).ToArray(),
+                    [],
                     CancellationToken.None);
             }
 

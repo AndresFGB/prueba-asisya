@@ -15,6 +15,7 @@ import { BulkLoadActions } from '../components/BulkLoadActions';
 import { BulkLoadDetail } from '../components/BulkLoadDetail';
 import { DeleteWithReasonForm } from '../components/DeleteWithReasonForm';
 import { Field } from '../components/Field';
+import { ImportCsvForm } from '../components/ImportCsvForm';
 import { usePolling } from '../components/usePolling';
 
 const hasRunning = (page: BulkLoadPageData) => page.items.some(isRunning);
@@ -92,6 +93,15 @@ export function BulkLoadPage() {
                     Generar
                 </button>
             </form>
+            <ImportCsvForm
+                onImported={async (load) => {
+                    setFailure('');
+                    setNotice('');
+                    setPage(1);
+                    list.refresh();
+                    await navigate(`/bulk-loads/${load.bulkLoadId}`);
+                }}
+            />
             {id && !failure && <BulkLoadDetail key={`${id}-${changes}`} id={id} />}
             {undoing !== undefined && (
                 <DeleteWithReasonForm

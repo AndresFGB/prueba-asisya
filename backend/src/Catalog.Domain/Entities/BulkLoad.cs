@@ -7,7 +7,9 @@ namespace Catalog.Domain.Entities;
 public class BulkLoad
 {
     public const string GeneratorSource = "Generador";
+    public const string CsvSource = "CSV";
     public const int SourceMaxLength = 20;
+    public const int FilePathMaxLength = 260;
     public const int ProcessedByMaxLength = 100;
     public const int SourceIpMaxLength = 45;
 
@@ -23,10 +25,13 @@ public class BulkLoad
 
     public DateTime RequestedAt { get; set; }
 
-    /// <summary>Origen de la carga; en la entrega 1, <see cref="GeneratorSource"/>.</summary>
+    /// <summary>Origen de la carga: <see cref="GeneratorSource"/> o <see cref="CsvSource"/>.</summary>
     public string Source { get; set; } = string.Empty;
 
     public BulkLoadTarget Target { get; set; }
+
+    /// <summary>Archivo en el volumen local; solo en las importaciones (R34F).</summary>
+    public string? FilePath { get; set; }
 
     /// <summary>Cantidad de registros solicitada; mayor que cero.</summary>
     public int Requested { get; set; }

@@ -52,6 +52,12 @@ services:
       # En la auditoría solo puede insertar y consultar (R28NF).
       ConnectionStrings__Catalog: Host=db;Port=5432;Database=${POSTGRES_DB:-catalog};Username=${POSTGRES_APP_USER:-catalog_app};Password=${POSTGRES_APP_PASSWORD:?Defina POSTGRES_APP_PASSWORD en .env (vea .env.example)}
       ForwardedHeaders__TrustAllProxies: "true"
+      BulkLoad__ImportDirectory: /var/lib/catalog/imports
+      # Recolector de estación de trabajo: el de servidor agranda el montón en las cargas largas (R27NF).
+      DOTNET_gcServer: "0"
+    volumes:
+      # Lo comparten las réplicas: cualquiera puede retomar una importación (R24NF).
+      - imports:/var/lib/catalog/imports
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -72,6 +78,8 @@ services:
       RATE_LIMIT_GENERAL: ${RATE_LIMIT_GENERAL:-20r/s}
       RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-5r/m}
       CLIENT_MAX_BODY_SIZE: ${CLIENT_MAX_BODY_SIZE:-1m}
+      # La API admite hasta 100 MB.
+      IMPORT_MAX_BODY_SIZE: ${IMPORT_MAX_BODY_SIZE:-100m}
     ports:
       # Único puerto publicado, y solo en la interfaz local.
       - "127.0.0.1:${WEB_PORT:-8080}:80"
@@ -81,3 +89,4 @@ services:
 
 volumes:
   pgdata:
+  imports:

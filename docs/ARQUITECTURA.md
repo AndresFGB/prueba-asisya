@@ -267,6 +267,8 @@ flowchart LR
     web --> api2
     api1 --> db
     api2 --> db
+    api1 --> csv[("volumen imports<br/>CSV importados")]
+    api2 --> csv
     mig --> db
 ```
 
@@ -278,6 +280,7 @@ Reglas de la vista:
 - Escalado: `docker compose up -d --scale api=N` y reinicio de `web`, porque Nginx resuelve el nombre del servicio al arrancar. La cabecera `X-Upstream` muestra qué réplica respondió (R03NF).
 - Si se agrega TLS, termina en Nginx; la API habla HTTP dentro de la red interna.
 - La API no guarda estado entre peticiones: JWT autocontenido, límite de tasa en Nginx, caché en memoria de vida corta (R04NF).
+- La API usa el recolector de basura de estación de trabajo (`DOTNET_gcServer=0`): así su memoria depende del tamaño de lote y no de la cantidad de registros (R27NF; se mide con `docker/pruebas/verificar-memoria.sh`).
 - PostgreSQL es una sola instancia y el punto que no escala horizontalmente; su evolución se describe en la sección 7.
 
 ### 4.6 Vista de seguridad (PV-06)
@@ -374,6 +377,7 @@ Reglas de correspondencia:
 | AD-12 | Llaves sustitutas enteras | Código de 5 letras en clientes | Nadie inventa códigos y la llave no cambia con el nombre | S-22 |
 | AD-13 | Auditoría en la misma transacción que la operación, escrita por la capa de aplicación; si la operación falla, el evento de fallo se guarda aparte | Interceptor de `SaveChanges`; disparadores en la base | El evento conoce al usuario y el motivo, y no hay operación sin evento | R22F, R29NF |
 | AD-14 | La API usa un usuario de base de datos sin UPDATE ni DELETE sobre la auditoría; `migrate` es el dueño y lo crea | Un solo usuario; disparador que rechace cambios | El dueño de la tabla podría quitar el disparador | R28NF |
+| AD-15 | La carga lee los productos por un puerto de fuente de datos (generador y CSV); el archivo se guarda en un volumen que comparten las réplicas y la exportación se transmite en flujo, sin búfer en Nginx | Condicionales por formato en el proceso de carga; guardar el archivo en la base; armar el CSV en memoria | Un formato nuevo es un adaptador nuevo, cualquier réplica puede retomar la importación y la memoria no depende de la cantidad de registros | R34F, R35F, R24NF, R27NF, R34NF |
 
 ## 7. Asuntos abiertos, riesgos y evolución
 
@@ -384,7 +388,7 @@ Reglas de correspondencia:
 | AA-03 | PostgreSQL es una sola instancia | Aceptado en local; en la nube, base de datos administrada con réplicas de lectura |
 | AA-04 | La caché es por réplica | Aceptado (AD-08); en la nube, Redis compartido |
 
-Evolución a la nube (descrita en el README, no implementada): imágenes en un registro de contenedores; la API en un servicio de contenedores con autoescalado detrás de un balanceador administrado; PostgreSQL administrado; Redis para caché; almacenamiento de objetos para imágenes y archivos CSV de la fase 2.
+Evolución a la nube (descrita en el README, no implementada): imágenes en un registro de contenedores; la API en un servicio de contenedores con autoescalado detrás de un balanceador administrado; PostgreSQL administrado; Redis para caché; almacenamiento de objetos para imágenes y archivos CSV.
 
 ## 8. Referencias
 

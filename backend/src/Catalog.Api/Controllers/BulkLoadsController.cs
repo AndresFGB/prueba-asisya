@@ -9,10 +9,33 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Catalog.Api.Controllers;
 
-/// <summary>Cargas masivas de productos y de órdenes (R05F, R06F, R28F–R33F, R40F, R71F).</summary>
+/// <summary>Cargas masivas de productos y de órdenes (R05F, R06F, R28F–R34F, R40F, R71F).</summary>
 [ApiController]
 public class BulkLoadsController(BulkLoadService loads) : ControllerBase
 {
+    /// <summary>Tope del archivo importado; Nginx admite lo mismo (IMPORT_MAX_BODY_SIZE).</summary>
+    public const int MaxImportBytes = 100 * 1024 * 1024;
+
+    /// <summary>Importa productos desde un CSV y responde 202 (R34F).</summary>
+    [HttpPost("products/bulk-loads/import")]
+    [RequestSizeLimit(MaxImportBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxImportBytes)]
+    [ProducesResponseType<BulkLoadResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BulkLoadResponse>> Import(IFormFile file, CancellationToken cancellationToken)
+    {
+        await using var content = file.OpenReadStream();
+        var result = await loads.ImportAsync(content, file.FileName, UserId(), cancellationToken);
+
+        if (result.Status == BulkLoadRequestStatus.Accepted)
+        {
+            return Respond(result);
+        }
+
+        ModelState.AddModelError("file", result.Problem!);
+        return ValidationProblem(ModelState);
+    }
+
     /// <summary>Registra la generación masiva y responde 202 (R05F, R06F).</summary>
     [HttpPost("products/bulk-loads/generate")]
     [HttpPost("Product")]

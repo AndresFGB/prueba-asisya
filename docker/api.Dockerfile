@@ -16,6 +16,8 @@ RUN dotnet publish src/Catalog.Api/Catalog.Api.csproj --no-restore -c Release -o
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
+# El volumen de importaciones toma el dueño de esta carpeta al crearse.
+RUN mkdir -p /var/lib/catalog/imports && chown $APP_UID /var/lib/catalog/imports
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Catalog.Api.dll"]

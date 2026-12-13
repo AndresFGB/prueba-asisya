@@ -7,6 +7,7 @@ public static class AuditActions
     public const string Update = "Actualizar";
     public const string Delete = "Eliminar";
     public const string Generate = "Generar";
+    public const string Import = "Importar";
     public const string Cancel = "Cancelar";
     public const string Retry = "Reintentar";
     public const string Undo = "Deshacer";
@@ -14,7 +15,7 @@ public static class AuditActions
     public const string Login = "IniciarSesión";
 
     public static readonly string[] All =
-        [Create, Update, Delete, Generate, "Importar", Cancel, Retry, Undo, Resume, Login];
+        [Create, Update, Delete, Generate, Import, Cancel, Retry, Undo, Resume, Login];
 }
 
 /// <summary>Tipos de entidad de ED-04.</summary>

@@ -7,6 +7,10 @@ public enum BulkLoadRequestStatus
     CountAboveMaximum,
     MissingCategories,
     MissingSalesData,
+    InvalidFile,
 }
 
-public sealed record BulkLoadRequestResult(BulkLoadRequestStatus Status, BulkLoadResponse? Load = null);
+public sealed record BulkLoadRequestResult(
+    BulkLoadRequestStatus Status,
+    BulkLoadResponse? Load = null,
+    string? Problem = null);

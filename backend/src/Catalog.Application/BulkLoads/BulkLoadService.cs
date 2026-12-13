@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Catalog.Application.BulkLoads;
 
-/// <summary>Registro, consulta y control de cargas masivas (R05F, R06F, R28F–R33F).</summary>
+/// <summary>Registro, consulta y control de cargas masivas (R05F, R06F, R28F–R34F).</summary>
 public sealed class BulkLoadService(
     IBulkLoadRepository loads,
     ICategoryRepository categories,
@@ -19,7 +19,9 @@ public sealed class BulkLoadService(
     IAuditContext context,
     IRandomSource random,
     IOptions<PaginationOptions> pagination,
-    ICatalogCache cache)
+    ICatalogCache cache,
+    IEnumerable<IProductFileSource> fileSources,
+    IImportFileStore files)
 {
     public Task<BulkLoadRequestResult> RequestAsync(
         GenerateBulkLoadRequest request,
@@ -49,6 +51,66 @@ public sealed class BulkLoadService(
                 ? BulkLoadRequestStatus.Accepted
                 : BulkLoadRequestStatus.MissingSalesData,
             ct);
+
+    /// <summary>
+    /// Guarda el archivo y registra su importación en la misma cola que la generación (R34F). Si no
+    /// se acepta, el archivo no queda.
+    /// </summary>
+    public async Task<BulkLoadRequestResult> ImportAsync(
+        Stream content,
+        string fileName,
+        int requestedBy,
+        CancellationToken ct)
+    {
+        var source = fileSources.FirstOrDefault(candidate => candidate.Accepts(fileName));
+        var path = source is null ? null : await files.SaveAsync(content, ct);
+        var accepted = false;
+        try
+        {
+            var file = source is null
+                ? new FileInspection(0, "El formato del archivo no se admite; debe ser .csv.")
+                : await source.InspectAsync(path!, ct);
+            var draft = new AuditDraft(AuditActions.Import, AuditEntities.BulkLoad);
+
+            var result = await audit.RunAsync(
+                draft,
+                async token =>
+                {
+                    var status = file.Problem is not null ? BulkLoadRequestStatus.InvalidFile
+                        : file.Records > options.Value.MaxProducts ? BulkLoadRequestStatus.CountAboveMaximum
+                        : BulkLoadRequestStatus.Accepted;
+                    if (status != BulkLoadRequestStatus.Accepted)
+                    {
+                        draft.Failure = file.Problem ?? "La cantidad supera el máximo configurado.";
+                        return new BulkLoadRequestResult(status, Problem: draft.Failure);
+                    }
+
+                    var load = BulkLoad.Request(
+                        requestedBy, file.Records, options.Value.BatchSize, clock.GetUtcNow().UtcDateTime);
+                    load.Source = source!.Source;
+                    load.FilePath = path;
+                    load.SourceIp = context.IpAddress;
+
+                    await loads.AddAsync(load, token);
+
+                    draft.EntityId = load.BulkLoadId.ToString(CultureInfo.InvariantCulture);
+                    draft.NewValues = new { load.Source, load.Requested };
+
+                    return new(status, load.ToResponse());
+                },
+                ct);
+
+            accepted = result.Status == BulkLoadRequestStatus.Accepted;
+            return result;
+        }
+        finally
+        {
+            if (!accepted && path is not null)
+            {
+                files.Delete(path);
+            }
+        }
+    }
 
     public async Task<BulkLoadResponse?> GetAsync(int id, CancellationToken ct)
     {

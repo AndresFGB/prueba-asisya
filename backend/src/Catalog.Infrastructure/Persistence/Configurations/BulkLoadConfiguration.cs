@@ -26,6 +26,8 @@ public class BulkLoadConfiguration : IEntityTypeConfiguration<BulkLoad>
             .HasMaxLength(BulkLoad.SourceMaxLength)
             .IsRequired();
 
+        builder.Property(load => load.FilePath).HasMaxLength(BulkLoad.FilePathMaxLength);
+
         // Las cargas anteriores a la fase 2 eran todas de productos.
         builder.Property(load => load.Target)
             .HasConversion<string>()

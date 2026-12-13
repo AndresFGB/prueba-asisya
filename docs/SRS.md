@@ -25,6 +25,7 @@
 | 1.1 | 13/12/2026 | El motivo de R25F y R26F viaja en el parámetro `reason` de la consulta (hasta 200 caracteres), y CreatedBy y CreatedAt admiten vacío en los productos anteriores a la fase 2 (ED-01). |
 | 1.2 | 13/12/2026 | Contrato de la concurrencia optimista: productos y categorías devuelven `version`; los PUT la exigen en el cuerpo (400 si falta) y, si está desactualizada, responden 409 con `type` `urn:catalog:stale-data`. `Cache-Control: no-cache` con token lee sin caché (R39F, R51F, ED-02). |
 | 1.3 | 13/12/2026 | Control de las cargas: contrato de listar, cancelar, reintentar y deshacer; estados Parcial, Cancelada y Deshecha; un lote fallido ya no detiene la carga; ED-05 guarda los lotes confirmados (DoneBatches) y la auditoría suma la acción Reanudar. |
+| 1.4 | 13/12/2026 | Contrato del CSV de importación y exportación: campo `file`, columnas, formato, errores por línea y tope de 100 MB (R34F, R35F). |
 
 ## 1. Introducción
 
@@ -904,6 +905,11 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 - **Descripción:** El sistema debe permitir deshacer una carga terminada (Completada, Parcial, Fallida o Cancelada) mediante `DELETE /products/bulk-loads/{id}`, eliminando todos los productos que esa carga creó.
 - **Razón:** Da el efecto «todo o nada» cuando se necesita, sin una única transacción gigante. Exige motivo (R25F).
 - **Criterio de aceptación:** Tras deshacer, no queda ningún producto de esa carga y su estado es Deshecha; deshacer una carga En proceso responde 409 (primero se cancela).
+
+**Contrato del CSV (versión 1.4).** UTF-8 (con o sin marca de orden de bytes), separado por comas y con comillas según RFC 4180; la primera línea es el encabezado. Columnas obligatorias: `ProductName` y `CategoryId`. Opcionales: `SupplierId`, `QuantityPerUnit`, `UnitPrice` (punto decimal), `UnitsInStock`, `UnitsOnOrder`, `ReorderLevel` y `Discontinued` (`true` o `false`); las demás se ignoran. Cada fila cumple las reglas de `POST /products`; la que no, queda en los errores de la carga con su número de línea. Una línea tiene como máximo 64 KiB.
+
+- `POST /products/bulk-loads/import`: `multipart/form-data` con el archivo `.csv` en el campo `file`, hasta 100 MB. Responde 202 con la carga (origen `CSV`) o 400 si el archivo no sirve, no tiene filas o supera el máximo por carga.
+- `GET /products/export`: acepta los parámetros de `GET /products` e ignora `page` y `pageSize`. Responde `text/csv` como adjunto `productos.csv`, con las columnas `ProductId`, `ProductName`, `CategoryId`, `CategoryName`, `SupplierId`, `SupplierName`, `QuantityPerUnit`, `UnitPrice`, `UnitsInStock`, `UnitsOnOrder`, `ReorderLevel` y `Discontinued`. Un texto que una hoja de cálculo ejecutaría como fórmula (empieza con `=`, `+`, `-`, `@`, tabulador o retorno) sale con un apóstrofo delante, que la importación quita.
 
 #### R34F — Importar productos desde un archivo CSV
 

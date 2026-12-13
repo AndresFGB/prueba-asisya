@@ -65,3 +65,10 @@ export async function undoBulkLoad(id: number, reason: string) {
     });
     return data;
 }
+
+export async function importProducts(file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    const { data } = await http.post<BulkLoad>(`${BASE}/import`, form);
+    return data;
+}

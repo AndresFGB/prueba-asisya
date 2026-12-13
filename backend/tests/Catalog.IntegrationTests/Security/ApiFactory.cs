@@ -33,6 +33,9 @@ public sealed class ApiFactory(string connectionString, string environment = "De
 
     public string ReplicaName { get; init; } = "test-replica";
 
+    public string ImportDirectory { get; } =
+        Path.Combine(Path.GetTempPath(), "catalog-imports", Guid.NewGuid().ToString("N"));
+
     public Action<IServiceCollection>? ConfigureExtraServices { get; init; }
 
     public ProbeState Probe { get; } = new();
@@ -63,6 +66,7 @@ public sealed class ApiFactory(string connectionString, string environment = "De
             "BulkLoad:PollIntervalMilliseconds",
             PollIntervalMilliseconds.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("BulkLoad:ReplicaName", ReplicaName);
+        builder.UseSetting("BulkLoad:ImportDirectory", ImportDirectory);
         builder.UseSetting("Logging:LogLevel:Default", "Trace");
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Trace");
 

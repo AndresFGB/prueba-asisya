@@ -1,8 +1,9 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { InternalAxiosRequestConfig } from 'axios';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveToken } from '../auth/tokenStorage';
+import * as files from '../products/saveFile';
 import { fakeApi } from '../test/fakeApi';
 import { fakeToken } from '../test/fakeToken';
 import { renderApp } from '../test/renderApp';
@@ -13,6 +14,9 @@ function productsApi() {
             return [200, [{ categoryId: 2, categoryName: 'CLOUD' }]];
         }
         const params = r.params as URLSearchParams;
+        if (r.url === '/products/export') {
+            return [200, new Blob()];
+        }
         const page = Number(params.get('page') ?? 1);
         const productName = `${params.get('search') ?? 'Servidor'} p${page}`;
         return [
@@ -109,5 +113,19 @@ describe('ProductListPage', () => {
         renderApp('/products?minPrice=9&maxPrice=1');
 
         expect((await screen.findByRole('alert')).textContent).toContain('no puede ser mayor');
+    });
+
+    it('descarga la exportación con los filtros aplicados y sin la página', async () => {
+        const saved = vi.spyOn(files, 'saveFile').mockImplementation(() => {});
+        const requests = productsApi();
+        renderApp('/products?categoryId=2&page=2');
+        await screen.findByText('Servidor p2');
+
+        await userEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+        await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.anything(), 'productos.csv'));
+        const request = requests.find((r) => r.url === '/products/export')!;
+        expect((request.params as URLSearchParams).toString()).toBe('categoryId=2');
+        expect(request.responseType).toBe('blob');
     });
 });

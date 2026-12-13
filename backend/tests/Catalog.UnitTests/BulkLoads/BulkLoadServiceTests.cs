@@ -23,6 +23,8 @@ public class BulkLoadServiceTests
     private readonly Mock<IRandomSource> _random = new();
     private readonly Mock<ICatalogCache> _cache = new(MockBehavior.Strict);
     private readonly FakeAuditTrail _audit = new();
+    private readonly Mock<IProductFileSource> _csv = new(MockBehavior.Strict);
+    private readonly Mock<IImportFileStore> _files = new(MockBehavior.Strict);
 
     public BulkLoadServiceTests()
     {
@@ -30,6 +32,11 @@ public class BulkLoadServiceTests
         _context.Setup(context => context.IpAddress).Returns("10.0.0.7");
         _context.Setup(context => context.UserId).Returns(42);
         _random.Setup(random => random.Next(0, int.MaxValue)).Returns(1234);
+        _csv.SetupGet(source => source.Source).Returns(BulkLoad.CsvSource);
+        _csv.Setup(source => source.Accepts(It.IsAny<string>()))
+            .Returns((string name) => name.EndsWith(".csv", StringComparison.Ordinal));
+        _files.Setup(files => files.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync("a.dat");
+        _files.Setup(files => files.Delete("a.dat"));
     }
 
     [Fact]
@@ -208,6 +215,47 @@ public class BulkLoadServiceTests
         _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Exactly(3));
     }
 
+    [Fact]
+    public async Task An_accepted_file_is_queued_and_kept()
+    {
+        Inspect(new FileInspection(10_001));
+        BulkLoad? saved = null;
+        _loads.Setup(repository => repository.AddAsync(It.IsAny<BulkLoad>(), It.IsAny<CancellationToken>()))
+            .Callback<BulkLoad, CancellationToken>((load, _) => saved = load)
+            .Returns(Task.CompletedTask);
+
+        var result = await Service().ImportAsync(Stream.Null, "datos.csv", 42, CancellationToken.None);
+
+        Assert.Equal(BulkLoadRequestStatus.Accepted, result.Status);
+        Assert.Equal(("CSV", "a.dat", 10_001, 3), (saved!.Source, saved.FilePath, saved.Requested, saved.TotalBatches));
+        _files.Verify(files => files.Delete(It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("Faltan columnas.", 1, BulkLoadRequestStatus.InvalidFile)]
+    [InlineData(null, 100_001, BulkLoadRequestStatus.CountAboveMaximum)]
+    public async Task A_rejected_file_is_deleted_without_a_load(string? problem, int records, BulkLoadRequestStatus expected)
+    {
+        Inspect(new FileInspection(records, problem));
+
+        var result = await Service().ImportAsync(Stream.Null, "datos.csv", 42, CancellationToken.None);
+
+        Assert.Equal(expected, result.Status);
+        _files.Verify(files => files.Delete("a.dat"), Times.Once);
+    }
+
+    [Fact]
+    public async Task Another_extension_is_not_even_stored()
+    {
+        var result = await Service().ImportAsync(Stream.Null, "datos.xlsx", 42, CancellationToken.None);
+
+        Assert.Equal(BulkLoadRequestStatus.InvalidFile, result.Status);
+        _files.Verify(files => files.SaveAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private void Inspect(FileInspection inspection) =>
+        _csv.Setup(source => source.InspectAsync("a.dat", It.IsAny<CancellationToken>())).ReturnsAsync(inspection);
+
     private BulkLoadService Service() =>
         new(
             _loads.Object,
@@ -219,7 +267,9 @@ public class BulkLoadServiceTests
             _context.Object,
             _random.Object,
             Microsoft.Extensions.Options.Options.Create(new PaginationOptions()),
-            _cache.Object);
+            _cache.Object,
+            [_csv.Object],
+            _files.Object);
 
     private void SetupCategories()
     {
