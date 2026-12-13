@@ -56,11 +56,15 @@ El sistema SHALL reemplazar los datos editables de un producto, incluido el prov
 - **THEN** responde 401 y el producto no cambia
 
 ### Requirement: Eliminar un producto (R13F)
-El sistema SHALL eliminar un producto mediante `DELETE /products/{id}` con token, sin pedir motivo (R25F es de la fase 2).
+El sistema SHALL eliminar un producto mediante `DELETE /products/{id}` con token, sin pedir motivo (R25F es de la fase 2). Un producto que aparece en alguna orden MUST NOT eliminarse (R72F).
 
 #### Scenario: Eliminación
-- **WHEN** se elimina un producto existente
-- **THEN** responde 204 y la consulta posterior responde 404
+- **WHEN** se elimina un producto existente sin ventas
+- **THEN** responde 204 y una consulta posterior responde 404
+
+#### Scenario: Producto con ventas
+- **WHEN** el producto aparece en alguna orden
+- **THEN** responde 409 indicando que se marque como descontinuado, y el producto y sus ventas siguen intactos
 
 #### Scenario: Inexistente
 - **WHEN** el identificador no existe
@@ -68,7 +72,7 @@ El sistema SHALL eliminar un producto mediante `DELETE /products/{id}` con token
 
 #### Scenario: Sin token
 - **WHEN** se envía sin token
-- **THEN** responde 401 y el producto sigue existiendo
+- **THEN** responde 401 y el producto no se elimina
 
 ### Requirement: Proveedor del producto (R57F)
 Al crear o editar un producto, el sistema SHALL aceptar `supplierId` opcional, que debe existir.
