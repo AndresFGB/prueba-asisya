@@ -35,8 +35,9 @@ public class ProductApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
 
         var updated = await admin.PutAsJsonAsync(
             location,
-            new ProductRequest
+            new UpdateProductRequest
             {
+                Version = read.Version,
                 ProductName = "VM pequeña",
                 CategoryId = cloud.CategoryId,
                 QuantityPerUnit = "1 mes",
@@ -65,15 +66,46 @@ public class ProductApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         var valid = new ProductRequest { ProductName = "VM", CategoryId = category.CategoryId };
         var unknownCategory = new ProductRequest { ProductName = "Otro", CategoryId = 999 };
 
-        AssertProblem(HttpStatusCode.NotFound, await admin.PutAsJsonAsync("/api/products/999", valid));
+        AssertProblem(
+            HttpStatusCode.NotFound,
+            await admin.PutAsJsonAsync("/api/products/999", Update("VM", category.CategoryId, 1)));
         var rejected = await admin.PostAsJsonAsync("/api/products", unknownCategory);
         AssertProblem(HttpStatusCode.BadRequest, rejected);
         Assert.Contains("CategoryId", await rejected.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         var created = await admin.PostAsJsonAsync("/api/products", valid);
         var location = created.Headers.Location!;
-        AssertProblem(HttpStatusCode.BadRequest, await admin.PutAsJsonAsync(location, unknownCategory));
+        var version = (await created.Content.ReadFromJsonAsync<ProductResponse>())!.Version;
+        AssertProblem(
+            HttpStatusCode.BadRequest,
+            await admin.PutAsJsonAsync(location, Update("Otro", 999, version)));
         Assert.Equal("VM", (await admin.GetFromJsonAsync<ProductResponse>(location))!.ProductName);
+    }
+
+    [Fact]
+    public async Task Only_the_first_of_two_updates_with_the_same_version_is_applied()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        var created = await admin.PostAsJsonAsync(
+            "/api/products",
+            new ProductRequest { ProductName = "VM", CategoryId = category.CategoryId });
+        var location = created.Headers.Location!;
+        var version = (await created.Content.ReadFromJsonAsync<ProductResponse>())!.Version;
+
+        var first = await admin.PutAsJsonAsync(location, Update("Primera", category.CategoryId, version));
+        var second = await admin.PutAsJsonAsync(location, Update("Segunda", category.CategoryId, version));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.NotEqual(version, (await first.Content.ReadFromJsonAsync<ProductResponse>())!.Version);
+        AssertProblem(HttpStatusCode.Conflict, second);
+        Assert.Contains("urn:catalog:stale-data", await second.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal("Primera", (await admin.GetFromJsonAsync<ProductResponse>(location))!.ProductName);
+
+        var withoutVersion = await admin.PutAsJsonAsync(
+            location,
+            new ProductRequest { ProductName = "Sin versión", CategoryId = category.CategoryId });
+        AssertProblem(HttpStatusCode.BadRequest, withoutVersion);
     }
 
     [Fact]
@@ -92,4 +124,7 @@ public class ProductApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
 
         Assert.Equal("VM", (await anonymous.GetFromJsonAsync<ProductResponse>(location))!.ProductName);
     }
+
+    private static UpdateProductRequest Update(string name, int categoryId, uint version) =>
+        new() { ProductName = name, CategoryId = categoryId, Version = version };
 }

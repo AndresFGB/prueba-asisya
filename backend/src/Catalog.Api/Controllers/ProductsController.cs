@@ -59,19 +59,20 @@ public class ProductsController(ProductService products) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductResponse>> Get(int id, CancellationToken cancellationToken)
     {
-        var product = await products.GetAsync(id, cancellationToken);
+        var product = await products.GetAsync(id, this.WantsFreshData(), cancellationToken);
 
         return product is null ? ProductNotFound() : product;
     }
 
-    /// <summary>Reemplaza los datos editables del producto (R12F).</summary>
+    /// <summary>Reemplaza los datos editables del producto (R12F) si su versión sigue vigente (R39F).</summary>
     [HttpPut("{id}")]
     [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProductResponse>> Update(
         int id,
-        ProductRequest request,
+        UpdateProductRequest request,
         [FromQuery, StringLength(AuditLog.ReasonMaxLength), NoNullCharacter] string? reason,
         CancellationToken cancellationToken)
     {
@@ -82,6 +83,7 @@ public class ProductsController(ProductService products) : ControllerBase
             ProductWriteStatus.ProductNotFound => ProductNotFound(),
             ProductWriteStatus.CategoryNotFound => CategoryNotFound(),
             ProductWriteStatus.SupplierNotFound => SupplierNotFound(),
+            ProductWriteStatus.StaleVersion => this.StaleData(),
             _ => result.Product!,
         };
     }

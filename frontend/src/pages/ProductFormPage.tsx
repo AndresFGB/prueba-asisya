@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { listCategories, type Category } from '../api/categories';
-import { toApiError } from '../api/errors';
+import { toApiError, type ApiError } from '../api/errors';
 import {
     createProduct,
     getProduct,
@@ -14,6 +14,7 @@ import {
 import { Field } from '../components/Field';
 import { Picker } from '../components/Picker';
 import { loadSupplierOptions } from '../components/pickers';
+import { StaleNotice } from '../components/StaleNotice';
 import { useResource } from '../components/useResource';
 import { productSchema, toFormValues, type ProductForm } from '../products/productSchema';
 
@@ -38,7 +39,14 @@ export function ProductFormPage() {
             ) : product.data === undefined || !categories.data ? (
                 <p>Cargando…</p>
             ) : (
-                <ProductFields id={id} product={product.data} categories={categories.data} />
+                // Al recargar cambia la versión y el formulario se llena de nuevo (R51F).
+                <ProductFields
+                    key={product.data?.version}
+                    id={id}
+                    product={product.data}
+                    categories={categories.data}
+                    onReload={product.reload}
+                />
             )}
         </>
     );
@@ -48,14 +56,15 @@ interface ProductFieldsProps {
     id?: string;
     product: Product | null;
     categories: Category[];
+    onReload: () => void;
 }
 
-function ProductFields({ id, product, categories }: ProductFieldsProps) {
+function ProductFields({ id, product, categories, onReload }: ProductFieldsProps) {
     const navigate = useNavigate();
     const location = useLocation();
     const from = (location.state as { from?: string } | null)?.from ?? '';
     const listUrl = from ? `/products?${from}` : '/products';
-    const [failure, setFailure] = useState('');
+    const [failure, setFailure] = useState<ApiError>();
     const {
         control,
         register,
@@ -70,10 +79,10 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
     const { field: supplier } = useController({ control, name: 'supplierId' });
 
     const submit = handleSubmit(async (input) => {
-        setFailure('');
+        setFailure(undefined);
         try {
             if (id) {
-                await updateProduct(id, input);
+                await updateProduct(id, input, product!.version);
                 await navigate(listUrl);
             } else {
                 await createProduct(input);
@@ -81,13 +90,14 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
                 await navigate(`/products?${new URLSearchParams({ search: input.productName })}`);
             }
         } catch (error) {
-            const { message, fieldErrors } = toApiError(error);
+            const apiError = toApiError(error);
+            const { fieldErrors } = apiError;
             for (const [name, fieldMessage] of Object.entries(fieldErrors)) {
                 if (name in productSchema.shape) {
                     setError(name as keyof ProductForm, { message: fieldMessage });
                 }
             }
-            setFailure(message);
+            setFailure(apiError);
         }
     });
 
@@ -147,10 +157,14 @@ function ProductFields({ id, product, categories }: ProductFieldsProps) {
                 <input id="discontinued" type="checkbox" {...register('discontinued')} />
                 <label htmlFor="discontinued">Descontinuado</label>
             </div>
-            {failure && (
-                <p className="error sm:col-span-2" role="alert">
-                    {failure}
-                </p>
+            {failure?.stale ? (
+                <StaleNotice message={failure.message} onReload={onReload} />
+            ) : (
+                failure && (
+                    <p className="error sm:col-span-2" role="alert">
+                        {failure.message}
+                    </p>
+                )
             )}
             <button type="submit" disabled={isSubmitting}>
                 Guardar

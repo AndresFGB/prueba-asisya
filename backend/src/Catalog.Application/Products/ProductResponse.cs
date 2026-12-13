@@ -28,4 +28,7 @@ public sealed class ProductResponse
     public short? ReorderLevel { get; init; }
 
     public bool? Discontinued { get; init; }
+
+    /// <summary>Se devuelve al actualizar (R39F).</summary>
+    public uint Version { get; init; }
 }

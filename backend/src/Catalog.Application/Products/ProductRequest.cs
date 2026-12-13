@@ -4,7 +4,7 @@ using Catalog.Application.Validation;
 namespace Catalog.Application.Products;
 
 /// <summary>Cuerpo de <c>POST /products</c> y <c>PUT /products/{id}</c> (R04F, R12F, R57F).</summary>
-public sealed class ProductRequest
+public class ProductRequest
 {
     public const int NameMaxLength = 40;
 

@@ -16,5 +16,8 @@ public class Category
     /// <summary>URL de la imagen de la categoría; opcional, hasta 500 caracteres (S-04).</summary>
     public string? Picture { get; set; }
 
+    /// <summary>La columna de sistema <c>xmin</c>: cambia con cada escritura de la fila (R39F).</summary>
+    public uint Version { get; set; }
+
     public ICollection<Product> Products { get; set; } = [];
 }

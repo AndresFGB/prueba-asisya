@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 1.1  
+**Versión del documento:** 1.2  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -23,6 +23,7 @@
 | 0.9 | 12/12/2026 | La carga por lotes debe ser al menos 5 veces (antes 10) más rápida que la inserción uno por uno: en el runner de integración continua la razón medida no alcanzaba 10 (R01NF). |
 | 1.0 | 13/12/2026 | La carga masiva guarda su destino (Target: Productos u Ordenes) para que la generación de ventas reutilice cola, seguimiento y errores; se consulta en `GET /products/bulk-loads/{id}` (R71F, ED-05). |
 | 1.1 | 13/12/2026 | El motivo de R25F y R26F viaja en el parámetro `reason` de la consulta (hasta 200 caracteres), y CreatedBy y CreatedAt admiten vacío en los productos anteriores a la fase 2 (ED-01). |
+| 1.2 | 13/12/2026 | Contrato de la concurrencia optimista: productos y categorías devuelven `version`; los PUT la exigen en el cuerpo (400 si falta) y, si está desactualizada, responden 409 con `type` `urn:catalog:stale-data`. `Cache-Control: no-cache` con token lee sin caché (R39F, R51F, ED-02). |
 
 ## 1. Introducción
 
@@ -266,6 +267,7 @@ Agrupación de productos. Existe para clasificar el catálogo y mostrar la image
 | CategoryName | string | Nombre único de la categoría; obligatorio, hasta 15 caracteres (restricción U1 del modelo). |
 | Description | string? | Descripción de la categoría; opcional, sin límite de longitud. |
 | Picture | string? | Dirección URL de la imagen de la categoría; opcional, hasta 500 caracteres (S-04). |
+| Version | uint | Versión para la concurrencia optimista (columna de sistema xmin de PostgreSQL) (fase 2). |
 
 **Objetivo:** Clasificar los productos; se crean al menos SERVIDORES y CLOUD.
 

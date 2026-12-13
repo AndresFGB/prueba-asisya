@@ -4,7 +4,7 @@ using Catalog.Application.Validation;
 namespace Catalog.Application.Categories;
 
 /// <summary>Cuerpo de <c>POST /categories</c> (R02F).</summary>
-public sealed class CreateCategoryRequest
+public class CreateCategoryRequest
 {
     public const int NameMaxLength = 15;
 

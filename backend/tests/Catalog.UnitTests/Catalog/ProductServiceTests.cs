@@ -1,6 +1,7 @@
 using Catalog.Application.Audit;
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
+using Catalog.Application.Common;
 using Catalog.Application.Options;
 using Catalog.Application.Products;
 using Catalog.Application.Suppliers;
@@ -123,7 +124,7 @@ public class ProductServiceTests
         CacheMissing();
         _cache.Setup(cache => cache.Set("product:5", It.IsAny<ProductResponse>()));
 
-        var response = await Service().GetAsync(5, CancellationToken.None);
+        var response = await Service().GetAsync(5, false, CancellationToken.None);
 
         Assert.NotNull(response);
         Assert.Equal("CLOUD", response.CategoryName);
@@ -140,7 +141,7 @@ public class ProductServiceTests
             .ReturnsAsync((Product?)null);
         CacheMissing();
 
-        Assert.Null(await Service().GetAsync(5, CancellationToken.None));
+        Assert.Null(await Service().GetAsync(5, false, CancellationToken.None));
 
         _cache.Verify(cache => cache.Set(It.IsAny<string>(), It.IsAny<ProductResponse>()), Times.Never);
     }
@@ -157,7 +158,7 @@ public class ProductServiceTests
                 return true;
             }));
 
-        var response = await Service().GetAsync(5, CancellationToken.None);
+        var response = await Service().GetAsync(5, false, CancellationToken.None);
 
         Assert.Same(cached, response);
         _products.VerifyNoOtherCalls();
@@ -169,10 +170,11 @@ public class ProductServiceTests
         var product = Existing();
         _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
             .ReturnsAsync(product);
-        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(true);
+        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(SaveStatus.Saved);
         _cache.Setup(cache => cache.Remove("product:5"));
-        var request = new ProductRequest
+        var request = new UpdateProductRequest
         {
+            Version = 0,
             ProductName = "Nuevo",
             CategoryId = Cloud.CategoryId,
             QuantityPerUnit = "1 mes",
@@ -213,7 +215,7 @@ public class ProductServiceTests
 
         var result = await Service().UpdateAsync(
             5,
-            new ProductRequest { ProductName = "Nuevo", CategoryId = categoryId },
+            new UpdateProductRequest { ProductName = "Nuevo", CategoryId = categoryId, Version = 0 },
             null,
             CancellationToken.None);
 
@@ -231,12 +233,12 @@ public class ProductServiceTests
         var product = Existing();
         _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
             .ReturnsAsync(product);
-        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(true);
+        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(SaveStatus.Saved);
         _cache.Setup(cache => cache.Remove("product:5"));
 
         await Service().UpdateAsync(
             5,
-            new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId },
+            new UpdateProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, Version = 0 },
             null,
             CancellationToken.None);
 
@@ -252,7 +254,7 @@ public class ProductServiceTests
 
         var result = await Service().UpdateAsync(
             5,
-            new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, SupplierId = 88 },
+            new UpdateProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, Version = 0, SupplierId = 88 },
             null,
             CancellationToken.None);
 
@@ -260,22 +262,47 @@ public class ProductServiceTests
         Assert.Equal(("VM", (int?)3), (product.ProductName, product.SupplierId));
     }
 
-    [Fact]
-    public async Task Update_answers_not_found_when_the_product_is_deleted_meanwhile()
+    [Theory]
+    [InlineData(SaveStatus.NotFound, ProductWriteStatus.ProductNotFound)]
+    [InlineData(SaveStatus.Stale, ProductWriteStatus.StaleVersion)]
+    public async Task Update_reports_what_happened_between_reading_and_saving(
+        SaveStatus saved,
+        ProductWriteStatus expected)
     {
         var product = Existing();
         _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
             .ReturnsAsync(product);
-        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(false);
+        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(saved);
 
         var result = await Service().UpdateAsync(
             5,
-            new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId },
+            new UpdateProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, Version = 0 },
             null,
             CancellationToken.None);
 
-        Assert.Equal(ProductWriteStatus.ProductNotFound, result.Status);
+        Assert.Equal(expected, result.Status);
         _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Update_with_an_old_version_changes_nothing()
+    {
+        var product = Existing();
+        product.Version = 8;
+        _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
+            .ReturnsAsync(product);
+
+        var result = await Service().UpdateAsync(
+            5,
+            new UpdateProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, Version = 7 },
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(ProductWriteStatus.StaleVersion, result.Status);
+        Assert.Equal("VM", product.ProductName);
+        _products.Verify(
+            repository => repository.TrySaveAsync(It.IsAny<Product>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Theory]

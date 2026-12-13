@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Catalog.Application.Audit;
 using Catalog.Application.Auth;
 using Catalog.Application.BulkLoads;
+using Catalog.Application.Common;
 using Catalog.Application.Products;
 using Catalog.Domain.Entities;
 using Catalog.IntegrationTests.Infrastructure;
@@ -25,9 +26,10 @@ public class AuditApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         var product = await CreateProductAsync(client, category.CategoryId, 100m);
         var url = $"/api/products/{product}";
 
-        (await client.PutAsJsonAsync($"{url}?reason=ajuste", Request(category.CategoryId, 150m)))
+        (await client.PutAsJsonAsync($"{url}?reason=ajuste", await UpdateAsync(client, url, category.CategoryId, 150m)))
             .EnsureSuccessStatusCode();
-        (await client.PutAsJsonAsync(url, Request(category.CategoryId, 150m))).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync(url, await UpdateAsync(client, url, category.CategoryId, 150m)))
+            .EnsureSuccessStatusCode();
         (await client.DeleteAsync($"{url}?reason=obsoleto")).EnsureSuccessStatusCode();
 
         var events = (await AuditAsync(client, string.Empty)).Where(e => e.Action != "IniciarSesión").Reverse().ToList();
@@ -188,6 +190,19 @@ public class AuditApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     private static ProductRequest Request(int categoryId, decimal price) =>
         new() { ProductName = "VM", CategoryId = categoryId, UnitPrice = price };
 
+    private static async Task<UpdateProductRequest> UpdateAsync(
+        HttpClient client,
+        string url,
+        int categoryId,
+        decimal price) =>
+        new()
+        {
+            ProductName = "VM",
+            CategoryId = categoryId,
+            UnitPrice = price,
+            Version = (await client.GetFromJsonAsync<ProductResponse>(url))!.Version,
+        };
+
     private static async Task<int> CreateProductAsync(HttpClient client, int categoryId, decimal price)
     {
         var response = await client.PostAsJsonAsync("/api/products", Request(categoryId, price));
@@ -223,7 +238,7 @@ public class AuditApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
             throw new InvalidOperationException("Fallo forzado.");
         }
 
-        public Task<bool> TrySaveAsync(Product product, CancellationToken cancellationToken) =>
+        public Task<SaveStatus> TrySaveAsync(Product product, CancellationToken cancellationToken) =>
             inner.TrySaveAsync(product, cancellationToken);
 
         public Task<ProductDeleteStatus> DeleteAsync(int productId, CancellationToken cancellationToken) =>

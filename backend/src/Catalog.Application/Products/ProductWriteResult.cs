@@ -6,6 +6,7 @@ public enum ProductWriteStatus
     ProductNotFound,
     CategoryNotFound,
     SupplierNotFound,
+    StaleVersion,
 }
 
 /// <summary>Resultado de crear o actualizar; <see cref="Product"/> solo acompaña a <c>Saved</c>.</summary>

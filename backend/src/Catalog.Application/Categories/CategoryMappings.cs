@@ -12,6 +12,13 @@ public static class CategoryMappings
             Picture = request.Picture,
         };
 
+    public static void ApplyTo(this UpdateCategoryRequest request, Category category)
+    {
+        category.CategoryName = request.CategoryName.Trim();
+        category.Description = request.Description;
+        category.Picture = request.Picture;
+    }
+
     public static CategoryResponse ToResponse(this Category category) =>
         new()
         {
@@ -19,5 +26,6 @@ public static class CategoryMappings
             CategoryName = category.CategoryName,
             Description = category.Description,
             Picture = category.Picture,
+            Version = category.Version,
         };
 }

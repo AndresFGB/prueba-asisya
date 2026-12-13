@@ -47,5 +47,6 @@ public static class ProductMappings
             UnitsOnOrder = product.UnitsOnOrder,
             ReorderLevel = product.ReorderLevel,
             Discontinued = product.Discontinued,
+            Version = product.Version,
         };
 }

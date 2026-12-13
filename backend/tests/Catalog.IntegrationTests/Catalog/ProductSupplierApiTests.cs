@@ -37,7 +37,7 @@ public class ProductSupplierApiTests(PostgresFixture fixture) : CatalogApiTest(f
         {
             var response = await client.PutAsJsonAsync(
                 $"/api/products/{created.ProductId}",
-                Request(category.CategoryId, expected));
+                await UpdateRequestAsync(client, created.ProductId, Request(category.CategoryId, expected)));
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal(expected, (await GetAsync(client, created.ProductId)).SupplierId);
@@ -54,7 +54,7 @@ public class ProductSupplierApiTests(PostgresFixture fixture) : CatalogApiTest(f
         var post = await client.PostAsJsonAsync("/api/products", Request(category.CategoryId, 999));
         var put = await client.PutAsJsonAsync(
             $"/api/products/{created.ProductId}",
-            Request(category.CategoryId, 999));
+            await UpdateRequestAsync(client, created.ProductId, Request(category.CategoryId, 999)));
 
         AssertProblem(HttpStatusCode.BadRequest, post);
         AssertProblem(HttpStatusCode.BadRequest, put);
@@ -83,6 +83,19 @@ public class ProductSupplierApiTests(PostgresFixture fixture) : CatalogApiTest(f
 
     private static ProductRequest Request(int categoryId, int? supplierId) =>
         new() { ProductName = "Servidor", CategoryId = categoryId, SupplierId = supplierId };
+
+    /// <summary>El PUT exige la versión vigente (R39F).</summary>
+    private static async Task<UpdateProductRequest> UpdateRequestAsync(
+        HttpClient client,
+        int productId,
+        ProductRequest data) =>
+        new()
+        {
+            ProductName = data.ProductName,
+            CategoryId = data.CategoryId,
+            SupplierId = data.SupplierId,
+            Version = (await GetAsync(client, productId)).Version,
+        };
 
     private static async Task<int> CreateSupplierAsync(HttpClient client, string name)
     {

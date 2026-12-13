@@ -2,6 +2,7 @@ using System.Globalization;
 using Catalog.Application.Audit;
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
+using Catalog.Application.Common;
 using Catalog.Application.Options;
 using Catalog.Application.Suppliers;
 using Catalog.Domain.Entities;
@@ -23,6 +24,7 @@ public sealed class ProductService(
     private const string ProductMissing = "El producto no existe.";
     private const string CategoryMissing = "La categoría no existe.";
     private const string SupplierMissing = "El proveedor no existe.";
+    private const string StaleProduct = "El producto cambió desde que se leyó.";
 
     /// <summary>No guarda nada si la categoría o el proveedor no existen.</summary>
     public async Task<ProductWriteResult> CreateAsync(ProductRequest request, CancellationToken cancellationToken)
@@ -111,11 +113,14 @@ public sealed class ProductService(
         };
     }
 
-    /// <summary>Detalle desde la caché o, si falta, desde la base (R36NF, diseño D5). Un 404 no se guarda.</summary>
-    public async Task<ProductResponse?> GetAsync(int productId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Detalle desde la caché o, si falta, desde la base (R36NF, diseño D5). Con <paramref name="fresh"/>
+    /// se lee de la base (R51F). Un 404 no se guarda.
+    /// </summary>
+    public async Task<ProductResponse?> GetAsync(int productId, bool fresh, CancellationToken cancellationToken)
     {
         var key = CatalogCacheKeys.Product(productId);
-        if (cache.TryGet<ProductResponse>(key, out var cached))
+        if (!fresh && cache.TryGet<ProductResponse>(key, out var cached))
         {
             return cached;
         }
@@ -132,7 +137,7 @@ public sealed class ProductService(
 
     public async Task<ProductWriteResult> UpdateAsync(
         int productId,
-        ProductRequest request,
+        UpdateProductRequest request,
         string? reason,
         CancellationToken cancellationToken)
     {
@@ -155,6 +160,12 @@ public sealed class ProductService(
 
                 draft.OldValues = ProductSnapshot.Of(product);
 
+                if (product.Version != request.Version)
+                {
+                    draft.Failure = StaleProduct;
+                    return new(ProductWriteStatus.StaleVersion);
+                }
+
                 var category = await categories.FindByIdAsync(request.CategoryId!.Value, ct);
                 if (category is null)
                 {
@@ -173,10 +184,14 @@ public sealed class ProductService(
                 product.UpdatedBy = context.UserId;
                 product.UpdatedAt = clock.GetUtcNow().UtcDateTime;
 
-                if (!await products.TrySaveAsync(product, ct))
+                switch (await products.TrySaveAsync(product, ct))
                 {
-                    draft.Failure = ProductMissing;
-                    return new(ProductWriteStatus.ProductNotFound);
+                    case SaveStatus.NotFound:
+                        draft.Failure = ProductMissing;
+                        return new(ProductWriteStatus.ProductNotFound);
+                    case SaveStatus.Stale:
+                        draft.Failure = StaleProduct;
+                        return new(ProductWriteStatus.StaleVersion);
                 }
 
                 draft.NewValues = ProductSnapshot.Of(product);

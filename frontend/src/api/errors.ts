@@ -4,9 +4,12 @@ export interface ApiError {
     message: string;
     /** Errores por campo, con el nombre en camelCase como en los formularios. */
     fieldErrors: Record<string, string>;
+    /** El registro cambió desde que se leyó (R51F). */
+    stale?: boolean;
 }
 
 interface ProblemDetails {
+    type?: string;
     title?: string;
     errors?: Record<string, string[]>;
 }
@@ -31,5 +34,6 @@ export function toApiError(error: unknown): ApiError {
         status === 429
             ? 'Demasiadas solicitudes. Espere un momento.'
             : `La API respondió con un error (${status}).`;
-    return { message: data?.title ?? fallback, fieldErrors };
+    const stale = data?.type === 'urn:catalog:stale-data';
+    return { message: data?.title ?? fallback, fieldErrors, ...(stale && { stale }) };
 }

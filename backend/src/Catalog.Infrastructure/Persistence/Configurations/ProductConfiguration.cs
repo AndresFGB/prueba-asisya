@@ -38,7 +38,8 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(product => product.Version)
             .HasColumnName("xmin")
             .HasColumnType("xid")
-            .ValueGeneratedOnAddOrUpdate();
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken(); // R39F: el UPDATE compara la versión leída.
         builder.HasIndex(product => new { product.BulkLoadId, product.LoadPosition }).IsUnique();
 
         // Llaves foráneas opcionales; la base nunca deja referencias rotas (diseño D6).

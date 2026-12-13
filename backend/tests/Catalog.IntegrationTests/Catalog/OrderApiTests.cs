@@ -240,9 +240,20 @@ public class OrderApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
             return (await response.Content.ReadFromJsonAsync<ProductResponse>())!.ProductId;
         }
 
-        public async Task UpdateProductAsync(int productId, decimal price, short stock) =>
-            (await Client.PutAsJsonAsync($"/api/products/{productId}", Product(price, stock, false)))
-                .EnsureSuccessStatusCode();
+        public async Task UpdateProductAsync(int productId, decimal price, short stock)
+        {
+            var url = $"/api/products/{productId}";
+            var version = (await Client.GetFromJsonAsync<ProductResponse>(url))!.Version;
+            var change = new UpdateProductRequest
+            {
+                ProductName = "Servidor",
+                CategoryId = CategoryId,
+                UnitPrice = price,
+                UnitsInStock = stock,
+                Version = version,
+            };
+            (await Client.PutAsJsonAsync(url, change)).EnsureSuccessStatusCode();
+        }
 
         public async Task<short?> StockAsync(int productId) =>
             (await Client.GetFromJsonAsync<ProductResponse>($"/api/products/{productId}"))!.UnitsInStock;

@@ -9,4 +9,7 @@ public sealed class CategoryResponse
     public string? Description { get; init; }
 
     public string? Picture { get; init; }
+
+    /// <summary>Se devuelve al actualizar (R39F).</summary>
+    public uint Version { get; init; }
 }

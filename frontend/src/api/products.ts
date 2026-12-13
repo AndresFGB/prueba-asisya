@@ -1,4 +1,4 @@
-import { http } from './http';
+import { http, NO_CACHE } from './http';
 
 export interface ProductInput {
     productName: string;
@@ -26,6 +26,7 @@ export interface Product {
     unitsOnOrder: number | null;
     reorderLevel: number | null;
     discontinued: boolean | null;
+    version: number;
 }
 
 export interface ProductPage {
@@ -42,7 +43,10 @@ export async function listProducts(params: URLSearchParams, signal?: AbortSignal
 }
 
 export async function getProduct(id: string, signal?: AbortSignal) {
-    const { data } = await http.get<Product>(`/products/${encodeURIComponent(id)}`, { signal });
+    const { data } = await http.get<Product>(`/products/${encodeURIComponent(id)}`, {
+        signal,
+        headers: NO_CACHE,
+    });
     return data;
 }
 
@@ -51,8 +55,11 @@ export async function createProduct(product: ProductInput) {
     return data;
 }
 
-export async function updateProduct(id: string, product: ProductInput) {
-    const { data } = await http.put<Product>(`/products/${encodeURIComponent(id)}`, product);
+export async function updateProduct(id: string, product: ProductInput, version: number) {
+    const { data } = await http.put<Product>(`/products/${encodeURIComponent(id)}`, {
+        ...product,
+        version,
+    });
     return data;
 }
 

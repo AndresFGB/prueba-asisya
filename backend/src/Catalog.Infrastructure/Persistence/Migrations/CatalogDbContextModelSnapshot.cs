@@ -234,6 +234,12 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("CategoryId");
 
                     b.HasIndex("CategoryName")
@@ -571,6 +577,7 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<uint>("Version")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");

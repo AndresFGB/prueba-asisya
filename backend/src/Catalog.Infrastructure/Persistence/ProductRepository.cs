@@ -1,3 +1,4 @@
+using Catalog.Application.Common;
 using Catalog.Application.Products;
 using Catalog.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -81,18 +82,19 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<bool> TrySaveAsync(Product product, CancellationToken cancellationToken)
+    public async Task<SaveStatus> TrySaveAsync(Product product, CancellationToken cancellationToken)
     {
         try
         {
             await context.SaveChangesAsync(cancellationToken);
-            return true;
+            return SaveStatus.Saved;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
-            // Se eliminó entre la lectura y el guardado.
+            // Entre la lectura y el guardado, otro lo eliminó o lo cambió.
+            var current = await exception.Entries[0].GetDatabaseValuesAsync(cancellationToken);
             context.Entry(product).State = EntityState.Detached;
-            return false;
+            return current is null ? SaveStatus.NotFound : SaveStatus.Stale;
         }
     }
 

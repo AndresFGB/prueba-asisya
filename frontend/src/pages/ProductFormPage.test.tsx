@@ -19,6 +19,7 @@ const existing = {
     unitsOnOrder: 1,
     reorderLevel: 2,
     discontinued: true,
+    version: 12,
 };
 
 const emptyPage = { items: [], page: 1, totalPages: 0, totalCount: 0 };
@@ -100,6 +101,7 @@ describe('ProductFormPage', () => {
             unitsOnOrder: 1,
             reorderLevel: 2,
             discontinued: true,
+            version: 12,
         });
     });
 
@@ -126,6 +128,34 @@ describe('ProductFormPage', () => {
         await save();
 
         expect((await screen.findAllByText('La categoría indicada no existe.')).length).toBe(2);
+    });
+
+    it('avisa del conflicto y recarga los datos sin sobrescribir', async () => {
+        let stored = existing;
+        const requests = fakeApi((r) => {
+            if (r.method === 'put') {
+                stored = { ...existing, productName: 'Rack ajeno', version: 13 };
+                return [409, { type: 'urn:catalog:stale-data', title: 'El registro cambió.' }];
+            }
+            if (r.url === '/products/7') {
+                return [200, stored];
+            }
+            return [200, r.url === '/categories' ? [] : { items: [] }];
+        });
+        renderApp('/products/7/edit');
+
+        await screen.findByLabelText('Nombre');
+        await save();
+        await userEvent.click(await screen.findByRole('button', { name: 'Recargar datos' }));
+
+        await waitFor(() =>
+            expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('Rack ajeno'),
+        );
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(requests.filter((r) => r.method === 'put')).toHaveLength(1);
+        expect(
+            requests.filter((r) => r.url === '/products/7').at(-1)!.headers['Cache-Control'],
+        ).toBe('no-cache');
     });
 
     it('informa que el producto no existe', async () => {

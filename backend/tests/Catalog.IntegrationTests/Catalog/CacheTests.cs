@@ -106,7 +106,12 @@ public class CacheTests(PostgresFixture fixture) : CatalogApiTest(fixture)
 
         var updated = await admin.PutAsJsonAsync(
             url,
-            new ProductRequest { ProductName = "Actualizado", CategoryId = category.CategoryId });
+            new UpdateProductRequest
+            {
+                ProductName = "Actualizado",
+                CategoryId = category.CategoryId,
+                Version = product.Version,
+            });
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
 
         Assert.Equal("Actualizado", (await admin.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
@@ -150,6 +155,30 @@ public class CacheTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         Assert.Equal(3, refreshed.Count);
         Assert.Contains(refreshed, category => category.CategoryName == "POR SQL");
         Assert.Contains(refreshed, category => category.CategoryName == "NUEVA");
+    }
+
+    [Fact]
+    public async Task Only_a_signed_in_client_can_skip_the_cache()
+    {
+        using var admin = await CreateAdminClientAsync();
+        var category = await CreateCategoryAsync(admin, "CLOUD");
+        var product = await CreateProductAsync(admin, category.CategoryId, "Antes");
+        using var anonymous = Factory.CreateClient();
+        var url = $"/api/products/{product.ProductId}";
+        await anonymous.GetAsync(url);
+        await anonymous.GetAsync("/api/categories");
+        await ExecuteAsync("UPDATE \"Products\" SET \"ProductName\" = 'Después'");
+        await ExecuteAsync("UPDATE \"Categories\" SET \"CategoryName\" = 'NUBE'");
+
+        var noCache = new CacheControlHeaderValue { NoCache = true };
+        anonymous.DefaultRequestHeaders.CacheControl = noCache;
+        Assert.Equal("Antes", (await anonymous.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+
+        admin.DefaultRequestHeaders.CacheControl = noCache;
+        Assert.Equal("Después", (await admin.GetFromJsonAsync<ProductResponse>(url))!.ProductName);
+        Assert.Equal(
+            "NUBE",
+            Assert.Single((await admin.GetFromJsonAsync<List<CategoryResponse>>("/api/categories"))!).CategoryName);
     }
 
     [Fact]

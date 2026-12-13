@@ -3,6 +3,9 @@ import { endSession, getToken, isExpired } from '../auth/tokenStorage';
 
 export const LOGIN_URL = '/auth/login';
 
+/** Pide saltar la caché de la API: se va a editar lo que llegue (R51F). */
+export const NO_CACHE = { 'Cache-Control': 'no-cache' };
+
 /** Única instancia de axios de la SPA (R16F, R44F). */
 export const http = axios.create({ baseURL: '/api' });
 
