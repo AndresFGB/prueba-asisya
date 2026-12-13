@@ -14,6 +14,7 @@ public class SchemaIndexesTests(PostgresFixture fixture)
     private static readonly (string Table, string Column, bool Unique)[] ExpectedBTree =
     [
         ("Categories", "CategoryName", true),
+        ("Products", "BulkLoadId", false),
         ("Products", "CategoryId", false),
         ("Products", "ProductName", false),
         ("Products", "SupplierId", false),

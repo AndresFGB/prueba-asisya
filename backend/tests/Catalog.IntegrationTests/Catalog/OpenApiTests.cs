@@ -20,6 +20,9 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     [InlineData("delete", "/products/{id}", true, "204,400,401,404")]
     [InlineData("get", "/health", false, "200,503")]
     [InlineData("post", "/auth/login", false, "200,400,401")]
+    [InlineData("post", "/products/bulk-loads/generate", true, "202,400,401,409")]
+    [InlineData("post", "/Product", true, "202,400,401,409")]
+    [InlineData("get", "/products/bulk-loads/{id}", true, "200,400,401,404")]
     public async Task Document_lists_each_route_with_its_responses_and_token(
         string method,
         string path,

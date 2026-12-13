@@ -69,6 +69,16 @@ public class OptionsValidatorTests
     }
 
     [Fact]
+    public void Bulk_load_rejects_a_non_positive_poll_interval()
+    {
+        var options = new BulkLoadOptions { PollIntervalMilliseconds = 0 };
+
+        AssertFailsNaming(
+            new BulkLoadOptionsValidator().Validate(null, options),
+            "BulkLoad:PollIntervalMilliseconds");
+    }
+
+    [Fact]
     public void Jwt_rejects_non_positive_expiration()
     {
         AssertFailsNaming(

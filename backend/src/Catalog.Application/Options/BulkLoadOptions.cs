@@ -10,4 +10,8 @@ public class BulkLoadOptions
     public int BatchSize { get; set; } = 5_000;
 
     public int MaxErrors { get; set; } = 1_000;
+
+    public int PollIntervalMilliseconds { get; set; } = 2_000;
+
+    public string ReplicaName { get; set; } = string.Empty;
 }

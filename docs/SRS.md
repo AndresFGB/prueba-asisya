@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 0.6  
+**Versión del documento:** 0.7  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -18,6 +18,7 @@
 | 0.4 | 12/12/2026 | Se especifica el flujo de ventas de la fase 2 con todas las tablas del modelo (proveedores, clientes, empleados, transportadoras, órdenes y detalle): historias HU-14 a HU-20, requisitos R54F a R77F, R42NF a R44NF y R11I a R18I, modelo de dominio completo y diagramas de casos de uso de ventas y de estados de la orden. Se aclara el nivel de privilegios del cliente. Se agregan R45NF (aislamiento de registros fallidos dentro de un lote) y R46NF (trazabilidad de las interrupciones). La entrega 1 respeta el modelo completo de Products: crea la columna SupplierID y la tabla Suppliers (R11I, R17I); se corrige S-03. |
 | 0.5 | 12/12/2026 | El esquema conserva todas las columnas y la nulabilidad del modelo (S-19); las reglas más estrictas pasan a la API (S-15, S-23, R03I) y se completan proveedores, clientes, empleados y órdenes. La generación masiva de la entrega 1 es asíncrona en su versión básica (S-18, R05F, R06F, R09I, R26NF, R28F, R78F). Se precisan la imagen de las categorías (S-04, R02F), los nombres generados (R05I), los índices repetidos del modelo (S-16) y el tipo de CustomerID (S-22). El negocio es un proveedor de tecnología para empresas: se eliminan S-25 y R18I. La pantalla para crear y listar categorías pasa a la entrega 1 (R45F); editarlas y eliminarlas desde la SPA es R79F. S-17 se reformula como ciclo incremental. Producto y Categoría siguen las longitudes y la nulabilidad del modelo (ED-01, ED-02, R01I, R02I), y BulkLoadId pasa a la entrega 1 para contar los productos de cada carga. Se corrige la nulabilidad de ED-01: UnitPrice, UnitsInStock, UnitsOnOrder, ReorderLevel y Discontinued son opcionales en la base de datos, como en el modelo (solo ProductName está en negrita), con 0 o falso por defecto; se ajustan el criterio de R01I, la descripción de R04F (solo nombre y categoría obligatorios) y S-19. R08NF admite User Secrets en desarrollo, además de las variables de entorno. |
 | 0.6 | 12/12/2026 | Se fija el contrato de los parámetros de `GET /products` (nombres, tipos, valores por defecto y forma de la respuesta), que consumen la API y la SPA (R07F–R10F, R36F). Antes lo había decidido el diseño del bloque 05. |
+| 0.7 | 12/12/2026 | Se fija el contrato de las cargas masivas (cuerpo, respuesta, códigos y valores de estado) y se aclara que en la entrega 1 Fallida incluye cargas con lotes confirmados (R05F, R28F, R09I). |
 
 ## 1. Introducción
 
@@ -606,6 +607,38 @@ stateDiagram-v2
 - **Descripción:** El sistema debe permitir crear un producto individual, con sus datos y una categoría existente, mediante `POST /products`. Solo el nombre y la categoría son obligatorios; los valores numéricos que se omitan toman 0 y el indicador de descontinuado, falso.
 - **Razón:** El enunciado pide formularios para crear productos en la SPA (R19F) pero no define su endpoint; el `POST /Product` del enunciado se reserva para la generación masiva (R05F).
 - **Criterio de aceptación:** Datos válidos responden 201 con el producto creado; datos inválidos (por ejemplo precio negativo o categoría inexistente) responden 400 con el detalle del error.
+
+**Contrato de las cargas masivas (entrega 1, versión 0.7).**
+
+Cuerpo de `POST /products/bulk-loads/generate` (alias `POST /Product`):
+
+| Campo | Tipo | Obligatorio | Restricción |
+|---|---|---|---|
+| `count` | entero | sí | de 1 al máximo configurado (100.000) |
+
+Respuesta de la solicitud y de la consulta:
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `bulkLoadId` | entero | Identificador de la carga. |
+| `status` | texto | Estado de la carga. |
+| `source` | texto | Origen de la carga; en la entrega 1, `Generador`. |
+| `requested` | entero | Cantidad de productos solicitada. |
+| `batchSize` | entero | Tamaño de cada lote. |
+| `totalBatches` | entero | Lotes necesarios para cubrir `requested`. |
+| `confirmedBatches` | entero | Lotes confirmados hasta el momento. |
+| `inserted` | entero | Productos insertados hasta el momento. |
+| `processedBy` | texto | Réplica que procesó la carga; vacío mientras está Pendiente. |
+| `requestedBy` | entero | Usuario que solicitó la carga. |
+| `requestedAt` | fecha y hora | Momento de la solicitud, en UTC. |
+| `startedAt` | fecha y hora | Inicio del procesamiento; vacío mientras está Pendiente. |
+| `finishedAt` | fecha y hora | Fin del procesamiento; vacío mientras no termina. |
+
+Códigos: 202 con `Location: /api/products/bulk-loads/{id}`; 400 si el cuerpo es inválido o `count` supera el máximo; 401 sin token; 409 si falta SERVIDORES o CLOUD; 404 en la consulta si la carga no existe.
+
+Valores de `status`: `Pendiente`, `EnProceso`, `Completada`, `Fallida`.
+
+En la entrega 1, Fallida incluye el caso con lotes ya confirmados; el estado Parcial es de la fase 2.
 
 #### R05F — Generar productos aleatorios en forma masiva
 

@@ -1,8 +1,10 @@
 using Catalog.Application.Auth;
+using Catalog.Application.BulkLoads;
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Health;
 using Catalog.Application.Products;
+using Catalog.Infrastructure.BulkLoads;
 using Catalog.Infrastructure.Caching;
 using Catalog.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +30,10 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IBulkLoadRepository, BulkLoadRepository>();
+        services.AddScoped<IBulkLoadQueue, BulkLoadQueue>();
+        services.AddScoped<IBulkLoadWriter, BulkLoadWriter>();
+        services.AddSingleton<IRandomSource, SystemRandomSource>();
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
 
         return services;

@@ -13,6 +13,8 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<BulkLoad> BulkLoads => Set<BulkLoad>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // R10F, R39NF (AD-03): la extensión que da la clase de operadores del índice de trigramas.

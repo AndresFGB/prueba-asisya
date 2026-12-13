@@ -34,6 +34,7 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("UnitsOnOrder", "smallint", Default: "0"),
             new("ReorderLevel", "smallint", Default: "0"),
             new("Discontinued", "boolean", Default: "false"),
+            new("BulkLoadId", "integer"),
         ],
         ["Categories"] =
         [
@@ -62,6 +63,22 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("UserId", "integer", Nullable: false, IsIdentity: true),
             new("UserName", "character varying", 50, Nullable: false),
             new("PasswordHash", "text", Nullable: false),
+        ],
+        ["BulkLoads"] =
+        [
+            new("BulkLoadId", "integer", Nullable: false, IsIdentity: true),
+            new("RequestedBy", "integer", Nullable: false),
+            new("RequestedAt", "timestamp with time zone", Nullable: false),
+            new("Source", "character varying", 20, Nullable: false),
+            new("Requested", "integer", Nullable: false),
+            new("BatchSize", "integer", Nullable: false),
+            new("TotalBatches", "integer", Nullable: false),
+            new("ConfirmedBatches", "integer", Nullable: false),
+            new("Inserted", "integer", Nullable: false),
+            new("Status", "character varying", 20, Nullable: false),
+            new("ProcessedBy", "character varying", 100),
+            new("StartedAt", "timestamp with time zone"),
+            new("FinishedAt", "timestamp with time zone"),
         ],
     };
 

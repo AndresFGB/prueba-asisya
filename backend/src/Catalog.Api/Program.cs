@@ -1,6 +1,8 @@
 using Catalog.Api.Authentication;
+using Catalog.Api.BulkLoads;
 using Catalog.Api.Configuration;
 using Catalog.Api.OpenApi;
+using Catalog.Application.BulkLoads;
 using Catalog.Application.Categories;
 using Catalog.Application.Products;
 using Catalog.Infrastructure;
@@ -16,6 +18,10 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCatalogSecurity();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<BulkLoadService>();
+builder.Services.AddScoped<BulkLoadProcessor>();
+builder.Services.AddScoped<IProductGenerator, ProductGenerator>();
+builder.Services.AddHostedService<BulkLoadWorker>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 

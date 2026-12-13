@@ -27,6 +27,14 @@ public sealed class ApiFactory(string connectionString, string environment = "De
 
     public int CacheDurationSeconds { get; init; } = 30;
 
+    public int BulkLoadBatchSize { get; init; } = 5_000;
+
+    public int PollIntervalMilliseconds { get; init; } = 100;
+
+    public string ReplicaName { get; init; } = "test-replica";
+
+    public Action<IServiceCollection>? ConfigureExtraServices { get; init; }
+
     public ProbeState Probe { get; } = new();
 
     public ConcurrentQueue<string> Logs { get; } = new();
@@ -50,6 +58,11 @@ public sealed class ApiFactory(string connectionString, string environment = "De
         builder.UseSetting("Cors:SpaOrigin", SpaOrigin);
         builder.UseSetting("Pagination:MaxPageSize", MaxPageSize.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("Cache:DurationSeconds", CacheDurationSeconds.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("BulkLoad:BatchSize", BulkLoadBatchSize.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting(
+            "BulkLoad:PollIntervalMilliseconds",
+            PollIntervalMilliseconds.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("BulkLoad:ReplicaName", ReplicaName);
         builder.UseSetting("Logging:LogLevel:Default", "Trace");
         builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Trace");
 
@@ -58,6 +71,7 @@ public sealed class ApiFactory(string connectionString, string environment = "De
         {
             services.AddSingleton(Probe);
             services.AddControllers().AddApplicationPart(typeof(ProbeController).Assembly);
+            ConfigureExtraServices?.Invoke(services);
         });
     }
 

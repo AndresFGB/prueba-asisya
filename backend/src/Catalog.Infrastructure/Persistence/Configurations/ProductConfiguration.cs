@@ -47,6 +47,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(product => product.BulkLoad)
+            .WithMany()
+            .HasForeignKey(product => product.BulkLoadId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // S-16: I3, I1/I2 (uno solo), I4/I5 (uno solo) y UnitPrice para filtrar y ordenar.
         // Los índices de CategoryId y SupplierId los crea EF Core por convención para las FK.
         builder.HasIndex(product => product.ProductName);

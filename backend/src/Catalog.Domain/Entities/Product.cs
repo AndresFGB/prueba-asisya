@@ -37,4 +37,9 @@ public class Product
     public short? ReorderLevel { get; set; }
 
     public bool? Discontinued { get; set; }
+
+    /// <summary>Carga masiva que lo creó; vacío si se creó individualmente (ED-01, R23NF).</summary>
+    public int? BulkLoadId { get; set; }
+
+    public BulkLoad? BulkLoad { get; set; }
 }

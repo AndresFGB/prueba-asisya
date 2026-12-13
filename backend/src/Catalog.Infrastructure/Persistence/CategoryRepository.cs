@@ -16,6 +16,10 @@ public class CategoryRepository(CatalogDbContext context) : ICategoryRepository
         context.Categories.AsNoTracking()
             .SingleOrDefaultAsync(category => category.CategoryId == categoryId, cancellationToken);
 
+    public Task<Category?> FindByNameAsync(string categoryName, CancellationToken cancellationToken) =>
+        context.Categories.AsNoTracking()
+            .SingleOrDefaultAsync(category => category.CategoryName == categoryName, cancellationToken);
+
     public async Task<bool> TryAddAsync(Category category, CancellationToken cancellationToken)
     {
         context.Categories.Add(category);
