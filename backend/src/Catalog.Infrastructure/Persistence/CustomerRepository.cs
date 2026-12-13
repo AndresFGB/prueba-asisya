@@ -6,6 +6,10 @@ namespace Catalog.Infrastructure.Persistence;
 
 public class CustomerRepository(CatalogDbContext context) : ICustomerRepository
 {
+    public Task<Customer?> FindByIdAsync(int customerId, CancellationToken cancellationToken) =>
+        context.Customers.AsNoTracking()
+            .SingleOrDefaultAsync(customer => customer.CustomerId == customerId, cancellationToken);
+
     public async Task<(IReadOnlyList<Customer> Items, int TotalCount)> ListAsync(
         int offset,
         int pageSize,

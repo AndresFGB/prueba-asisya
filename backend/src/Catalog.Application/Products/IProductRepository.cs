@@ -18,6 +18,6 @@ public interface IProductRepository
     /// <summary>Guarda los cambios; devuelve false si el producto ya no existe.</summary>
     Task<bool> TrySaveAsync(Product product, CancellationToken cancellationToken);
 
-    /// <summary>Devuelve false si el producto no existe.</summary>
-    Task<bool> DeleteAsync(int productId, CancellationToken cancellationToken);
+    /// <summary>No borra un producto que aparece en alguna orden (R72F).</summary>
+    Task<ProductDeleteStatus> DeleteAsync(int productId, CancellationToken cancellationToken);
 }

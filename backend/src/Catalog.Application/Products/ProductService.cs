@@ -138,15 +138,15 @@ public sealed class ProductService(
         return new(ProductWriteStatus.Saved, product.ToResponse(category));
     }
 
-    public async Task<bool> DeleteAsync(int productId, CancellationToken cancellationToken)
+    public async Task<ProductDeleteStatus> DeleteAsync(int productId, CancellationToken cancellationToken)
     {
-        if (!await products.DeleteAsync(productId, cancellationToken))
+        var status = await products.DeleteAsync(productId, cancellationToken);
+        if (status == ProductDeleteStatus.Deleted)
         {
-            return false;
+            cache.Remove(CatalogCacheKeys.Product(productId));
         }
 
-        cache.Remove(CatalogCacheKeys.Product(productId));
-        return true;
+        return status;
     }
 
     private async Task<bool> SupplierIsMissingAsync(int? supplierId, CancellationToken cancellationToken) =>

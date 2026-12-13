@@ -82,13 +82,21 @@ public class ProductsController(ProductService products) : ControllerBase
         };
     }
 
-    /// <summary>Elimina el producto (R13F).</summary>
+    /// <summary>Elimina el producto (R13F), salvo que tenga ventas (R72F).</summary>
     [HttpDelete("{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken) =>
-        await products.DeleteAsync(id, cancellationToken) ? NoContent() : ProductNotFound();
+        await products.DeleteAsync(id, cancellationToken) switch
+        {
+            ProductDeleteStatus.Deleted => NoContent(),
+            ProductDeleteStatus.HasSales => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "El producto tiene ventas y no se puede eliminar; márquelo como descontinuado."),
+            _ => ProductNotFound(),
+        };
 
     private ObjectResult ProductNotFound() =>
         Problem(statusCode: StatusCodes.Status404NotFound, title: "El producto no existe.");

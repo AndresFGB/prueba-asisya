@@ -11,7 +11,7 @@ Prueba técnica «Desarrollador II»: una API REST en .NET 10, una SPA en React 
 - SPA para todo lo anterior.
 - Despliegue con un comando, API escalable en varias réplicas detrás de Nginx, pruebas y CI.
 
-De la fase 2 está el bloque 11: proveedores (`/api/suppliers`) y clientes (`/api/customers`) para crear, listar y editar; empleados (`/api/employees`) y transportadoras (`/api/shippers`) sembrados para consultar; y proveedor opcional en los productos, con filtro `supplierId`. Todo se usa por la API; las rutas de ventas piden token.
+De la fase 2 están los bloques 11 y 12. Las órdenes (`/api/orders`) se registran, listan, consultan, despachan (`/ship`) y cancelan (`/cancel`); registrar y cancelar mueven las existencias en una sola transacción, y un producto con ventas no se elimina. Además: proveedores (`/api/suppliers`) y clientes (`/api/customers`) para crear, listar y editar; empleados (`/api/employees`) y transportadoras (`/api/shippers`) sembrados para consultar; y proveedor opcional en los productos, con filtro `supplierId`. Todo se usa por la API; las rutas de ventas piden token.
 
 El detalle está en la [especificación de requisitos](docs/SRS.md) (los 73 requisitos de la entrega 1), la [arquitectura](docs/ARQUITECTURA.md) y la [documentación de pruebas](docs/pruebas/README.md).
 

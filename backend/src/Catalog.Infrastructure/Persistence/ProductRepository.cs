@@ -1,6 +1,7 @@
 using Catalog.Application.Products;
 using Catalog.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Catalog.Infrastructure.Persistence;
 
@@ -93,8 +94,22 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
         }
     }
 
-    public async Task<bool> DeleteAsync(int productId, CancellationToken cancellationToken) =>
-        await context.Products
-            .Where(product => product.ProductId == productId)
-            .ExecuteDeleteAsync(cancellationToken) > 0;
+    public async Task<ProductDeleteStatus> DeleteAsync(int productId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var deleted = await context.Products
+                .Where(product => product.ProductId == productId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            return deleted > 0 ? ProductDeleteStatus.Deleted : ProductDeleteStatus.NotFound;
+        }
+        // Con ON DELETE RESTRICT, PostgreSQL 18 responde 23001; antes, 23503.
+        catch (PostgresException exception) when (exception.SqlState is
+            PostgresErrorCodes.RestrictViolation or PostgresErrorCodes.ForeignKeyViolation)
+        {
+            // R72F: la única llave que apunta a Products es la del detalle de las órdenes.
+            return ProductDeleteStatus.HasSales;
+        }
+    }
 }

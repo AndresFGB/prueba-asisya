@@ -272,18 +272,20 @@ public class ProductServiceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Delete_reports_whether_the_product_existed(bool existed)
+    [InlineData(ProductDeleteStatus.Deleted)]
+    [InlineData(ProductDeleteStatus.NotFound)]
+    [InlineData(ProductDeleteStatus.HasSales)]
+    public async Task Delete_reports_the_outcome_and_forgets_only_a_deleted_product(ProductDeleteStatus outcome)
     {
-        _products.Setup(repository => repository.DeleteAsync(5, CancellationToken.None)).ReturnsAsync(existed);
-        if (existed)
+        _products.Setup(repository => repository.DeleteAsync(5, CancellationToken.None)).ReturnsAsync(outcome);
+        var deleted = outcome == ProductDeleteStatus.Deleted;
+        if (deleted)
         {
             _cache.Setup(cache => cache.Remove("product:5"));
         }
 
-        Assert.Equal(existed, await Service().DeleteAsync(5, CancellationToken.None));
-        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), existed ? Times.Once : Times.Never);
+        Assert.Equal(outcome, await Service().DeleteAsync(5, CancellationToken.None));
+        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), deleted ? Times.Once : Times.Never);
     }
 
     private static Product Existing() => new()

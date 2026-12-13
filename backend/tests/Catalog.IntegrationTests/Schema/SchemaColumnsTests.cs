@@ -4,7 +4,7 @@ using Npgsql;
 namespace Catalog.IntegrationTests.Schema;
 
 /// <summary>
-/// Columnas de ED-01 a ED-03 y ED-07 a ED-10 tras las migraciones (R01I, R02I, R06I, R11I; S-19).
+/// Columnas de ED-01 a ED-03 y ED-07 a ED-12 tras las migraciones (R01I, R02I, R06I, R11I; S-19).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class SchemaColumnsTests(PostgresFixture fixture)
@@ -97,6 +97,32 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("ShipperId", "integer", Nullable: false, IsIdentity: true),
             new("CompanyName", "character varying", 40, Nullable: false),
             new("Phone", "character varying", 24),
+        ],
+        ["Orders"] =
+        [
+            new("OrderId", "integer", Nullable: false, IsIdentity: true),
+            new("CustomerId", "integer"),
+            new("EmployeeId", "integer"),
+            new("OrderDate", "timestamp with time zone", Nullable: false),
+            new("RequiredDate", "timestamp with time zone"),
+            new("ShippedDate", "timestamp with time zone"),
+            new("ShipVia", "integer"),
+            new("Freight", "numeric", Nullable: false, Default: "0.0", Precision: 10, Scale: 2),
+            new("ShipName", "character varying", 40),
+            new("ShipAddress", "character varying", 60),
+            new("ShipCity", "character varying", 15),
+            new("ShipRegion", "character varying", 15),
+            new("ShipPostalCode", "character varying", 10),
+            new("ShipCountry", "character varying", 15),
+            new("Status", "character varying", 20, Nullable: false),
+        ],
+        ["OrderDetails"] =
+        [
+            new("OrderId", "integer", Nullable: false),
+            new("ProductId", "integer", Nullable: false),
+            new("UnitPrice", "numeric", Nullable: false, Precision: 10, Scale: 2),
+            new("Quantity", "smallint", Nullable: false),
+            new("Discount", "numeric", Nullable: false, Default: "0.0", Precision: 3, Scale: 2),
         ],
         ["Users"] =
         [
