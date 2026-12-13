@@ -1,3 +1,4 @@
+using Catalog.Application.BulkLoads;
 using Catalog.Domain.Entities;
 using Catalog.Infrastructure.Persistence;
 using Catalog.IntegrationTests.Infrastructure;
@@ -22,7 +23,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
             {
                 var writer = new BulkLoadWriter(context);
                 await writer.WriteBatchAsync(
-                    seed.BulkLoadId,
+                    Batch(seed.BulkLoadId),
                     [
                         NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB"),
                         NewProduct(seed.BulkLoadId, seed.ServersId, "Switch 24 puertos 1 GbE"),
@@ -39,29 +40,50 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_too_long_name_rolls_back_the_whole_batch()
+    public async Task A_too_long_name_is_isolated_and_the_rest_of_the_batch_is_saved()
     {
         await InDatabaseAsync(async connectionString =>
         {
             var seed = await SeedAsync(connectionString, "EnProceso");
 
-            await using (var context = PostgresFixture.CreateDbContext(connectionString))
+            await using var context = PostgresFixture.CreateDbContext(connectionString);
+            await new BulkLoadWriter(context).WriteBatchAsync(
+                Batch(seed.BulkLoadId),
+                [
+                    NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB"),
+                    NewProduct(seed.BulkLoadId, seed.ServersId, new string('x', 41)),
+                    NewProduct(seed.BulkLoadId, seed.ServersId, "Switch 24 puertos 1 GbE"),
+                ],
+                CancellationToken.None);
+
+            Assert.Equal(2, await CountProductsAsync(connectionString, seed.BulkLoadId));
+            var load = await ReadLoadAsync(connectionString, seed.BulkLoadId);
+            Assert.Equal((1, 2), (load.ConfirmedBatches, load.Inserted));
+            var error = Assert.Single(context.BulkLoadErrors.ToList());
+            Assert.Equal((2, 1, "22001"), (error.Position, error.BatchNumber, error.Code));
+        });
+    }
+
+    [Fact]
+    public async Task Writing_a_confirmed_batch_again_does_not_add_products()
+    {
+        await InDatabaseAsync(async connectionString =>
+        {
+            var seed = await SeedAsync(connectionString, "EnProceso");
+
+            await using var context = PostgresFixture.CreateDbContext(connectionString);
+            var writer = new BulkLoadWriter(context);
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                var writer = new BulkLoadWriter(context);
-                var exception = await Assert.ThrowsAsync<PostgresException>(() => writer.WriteBatchAsync(
-                    seed.BulkLoadId,
-                    [
-                        NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB"),
-                        NewProduct(seed.BulkLoadId, seed.ServersId, new string('x', 41)),
-                        NewProduct(seed.BulkLoadId, seed.ServersId, "Switch 24 puertos 1 GbE"),
-                    ],
-                    CancellationToken.None));
-                Assert.Equal("22001", exception.SqlState);
+                await writer.WriteBatchAsync(
+                    Batch(seed.BulkLoadId),
+                    [NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB")],
+                    CancellationToken.None);
             }
 
-            Assert.Equal(0, await CountProductsAsync(connectionString, seed.BulkLoadId));
+            Assert.Equal(1, await CountProductsAsync(connectionString, seed.BulkLoadId));
             var load = await ReadLoadAsync(connectionString, seed.BulkLoadId);
-            Assert.Equal(0, load.ConfirmedBatches);
+            Assert.Equal((1, 1), (load.ConfirmedBatches, load.Inserted));
         });
     }
 
@@ -78,7 +100,7 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
             {
                 var writer = new BulkLoadWriter(context);
                 await Assert.ThrowsAsync<ArgumentException>(() => writer.WriteBatchAsync(
-                    seed.BulkLoadId,
+                    Batch(seed.BulkLoadId),
                     [product],
                     CancellationToken.None));
             }
@@ -88,68 +110,43 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Writing_on_a_pending_load_throws_and_leaves_no_products()
-    {
-        await InDatabaseAsync(async connectionString =>
-        {
-            var seed = await SeedAsync(connectionString, "Pendiente");
-
-            await using (var context = PostgresFixture.CreateDbContext(connectionString))
-            {
-                var writer = new BulkLoadWriter(context);
-                await Assert.ThrowsAsync<InvalidOperationException>(() => writer.WriteBatchAsync(
-                    seed.BulkLoadId,
-                    [NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB")],
-                    CancellationToken.None));
-            }
-
-            Assert.Equal(0, await CountProductsAsync(connectionString, seed.BulkLoadId));
-        });
-    }
-
-    [Fact]
-    public async Task Complete_sets_the_status_and_the_finish_time_only_when_in_progress()
-    {
-        await InDatabaseAsync(async connectionString =>
-        {
-            var inProgress = await SeedAsync(connectionString, "EnProceso", "u1");
-            var pending = await SeedAsync(connectionString, "Pendiente", "u2");
-
-            await using (var context = PostgresFixture.CreateDbContext(connectionString))
-            {
-                var writer = new BulkLoadWriter(context);
-                await writer.CompleteAsync(inProgress.BulkLoadId, Now, CancellationToken.None);
-                await writer.CompleteAsync(pending.BulkLoadId, Now, CancellationToken.None);
-            }
-
-            var completed = await ReadLoadAsync(connectionString, inProgress.BulkLoadId);
-            Assert.Equal("Completada", completed.Status);
-            Assert.Equal(Now, completed.FinishedAt);
-
-            var untouched = await ReadLoadAsync(connectionString, pending.BulkLoadId);
-            Assert.Equal("Pendiente", untouched.Status);
-            Assert.Null(untouched.FinishedAt);
-        });
-    }
-
-    [Fact]
-    public async Task Fail_sets_the_status_to_failed()
+    public async Task Writing_on_a_load_of_another_replica_leaves_no_products()
     {
         await InDatabaseAsync(async connectionString =>
         {
             var seed = await SeedAsync(connectionString, "EnProceso");
 
+            await using var context = PostgresFixture.CreateDbContext(connectionString);
+            await new BulkLoadWriter(context).WriteBatchAsync(
+                Batch(seed.BulkLoadId) with { Owner = "otra" },
+                [NewProduct(seed.BulkLoadId, seed.ServersId, "Servidor rack 1U 32 GB")],
+                CancellationToken.None);
+
+            Assert.Equal(0, await CountProductsAsync(connectionString, seed.BulkLoadId));
+        });
+    }
+
+    [Theory]
+    [InlineData("EnProceso", "Fallida")]
+    [InlineData("Pendiente", "Pendiente")]
+    public async Task Finish_sets_the_status_only_when_in_progress(string status, string expected)
+    {
+        await InDatabaseAsync(async connectionString =>
+        {
+            var seed = await SeedAsync(connectionString, status);
+
             await using (var context = PostgresFixture.CreateDbContext(connectionString))
             {
-                var writer = new BulkLoadWriter(context);
-                await writer.FailAsync(seed.BulkLoadId, Now, CancellationToken.None);
+                await new BulkLoadWriter(context).FinishAsync(seed.BulkLoadId, "r1", Now, CancellationToken.None);
             }
 
             var load = await ReadLoadAsync(connectionString, seed.BulkLoadId);
-            Assert.Equal("Fallida", load.Status);
-            Assert.Equal(Now, load.FinishedAt);
+            Assert.Equal(expected, load.Status);
+            Assert.Equal(status == "EnProceso" ? Now : null, load.FinishedAt);
         });
     }
+
+    private static BulkBatch Batch(int bulkLoadId) => new(bulkLoadId, "r1", 1, 1, 3, 1_000);
 
     private static Product NewProduct(int bulkLoadId, int categoryId, string name) =>
         new()
@@ -186,8 +183,8 @@ public class BulkLoadWriterTests(PostgresFixture fixture)
             """
             INSERT INTO "BulkLoads"
                 ("RequestedBy","RequestedAt","Source","Requested","BatchSize",
-                 "TotalBatches","ConfirmedBatches","Inserted","Status")
-            VALUES (@user, @now, 'Generador', 100, 10, 10, 0, 0, @status)
+                 "TotalBatches","ConfirmedBatches","Inserted","Status","ProcessedBy")
+            VALUES (@user, @now, 'Generador', 100, 10, 10, 0, 0, @status, 'r1')
             RETURNING "BulkLoadId"
             """,
             connection);

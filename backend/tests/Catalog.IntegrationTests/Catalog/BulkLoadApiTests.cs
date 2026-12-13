@@ -23,6 +23,8 @@ public class BulkLoadApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         "confirmedBatches",
         "inserted",
         "target",
+        "cancelRequested",
+        "resumeCount",
         "failed",
         "errors",
         "processedBy",

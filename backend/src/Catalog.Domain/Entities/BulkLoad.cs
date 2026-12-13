@@ -9,6 +9,12 @@ public class BulkLoad
     public const string GeneratorSource = "Generador";
     public const int SourceMaxLength = 20;
     public const int ProcessedByMaxLength = 100;
+    public const int SourceIpMaxLength = 45;
+
+    public static readonly BulkLoadStatus[] Retryable = [BulkLoadStatus.Parcial, BulkLoadStatus.Fallida];
+
+    public static readonly BulkLoadStatus[] Undoable =
+        [BulkLoadStatus.Completada, BulkLoadStatus.Parcial, BulkLoadStatus.Fallida, BulkLoadStatus.Cancelada];
 
     public int BulkLoadId { get; set; }
 
@@ -45,6 +51,31 @@ public class BulkLoad
     public DateTime? StartedAt { get; set; }
 
     public DateTime? FinishedAt { get; set; }
+
+    /// <summary>IP desde la que se solicitó.</summary>
+    public string? SourceIp { get; set; }
+
+    /// <summary>Semilla del generador: un lote se regenera igual al reanudar (R24NF).</summary>
+    public int? Seed { get; set; }
+
+    /// <summary>Se pidió cancelar; la carga se detiene al terminar el lote en curso (R31F).</summary>
+    public bool CancelRequested { get; set; }
+
+    /// <summary>Hasta cuándo la réplica tiene asignada la carga (R24NF).</summary>
+    public DateTime? LeaseUntil { get; set; }
+
+    /// <summary>Veces que se reanudó tras una caída (R46NF).</summary>
+    public int ResumeCount { get; set; }
+
+    /// <summary>Números de los lotes confirmados, desde 1; los demás están pendientes (R25NF, R32F).</summary>
+    public int[] DoneBatches { get; set; } = [];
+
+    public IEnumerable<int> PendingBatches() => Enumerable.Range(1, TotalBatches).Except(DoneBatches);
+
+    /// <summary>Posición absoluta del primer registro del lote, desde 1.</summary>
+    public int FirstRowOf(int batchNumber) => (batchNumber - 1) * BatchSize + 1;
+
+    public int SizeOf(int batchNumber) => Math.Min(BatchSize, Requested - FirstRowOf(batchNumber) + 1);
 
     /// <summary>Registra una carga nueva en estado Pendiente con origen Generador (R05F, D3).</summary>
     public static BulkLoad Request(int requestedBy, int requested, int batchSize, DateTime requestedAtUtc,

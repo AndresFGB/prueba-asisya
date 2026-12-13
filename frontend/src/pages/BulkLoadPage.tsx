@@ -1,54 +1,80 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import { generateProducts, getBulkLoad, type BulkLoad } from '../api/bulkLoads';
+import {
+    generateProducts,
+    listBulkLoads,
+    undoBulkLoad,
+    type BulkLoadPageData,
+} from '../api/bulkLoads';
 import { toApiError } from '../api/errors';
+import { isRunning, percentOf, STATUS_LABELS } from '../bulkLoads/status';
+import { BulkLoadActions } from '../components/BulkLoadActions';
+import { BulkLoadDetail } from '../components/BulkLoadDetail';
+import { DeleteWithReasonForm } from '../components/DeleteWithReasonForm';
 import { Field } from '../components/Field';
+import { usePolling } from '../components/usePolling';
 
-const POLL_MILLISECONDS = 2000;
+const hasRunning = (page: BulkLoadPageData) => page.items.some(isRunning);
 
-const STATUS_LABELS = {
-    Pendiente: 'Pendiente',
-    EnProceso: 'En proceso',
-    Completada: 'Completada',
-    Fallida: 'Fallida',
-};
-
-// El máximo es configurable en la API: su rechazo se muestra tal como llega.
-const schema = z.object({
-    count: z
-        .string()
-        .trim()
-        .regex(/^\d+$/, 'Escriba una cantidad entera.')
-        .transform(Number)
-        .pipe(z.number().min(1, 'Debe generar al menos un producto.')),
-});
+/** El máximo es el que informa la API: fuera de rango no se envía (R46F). */
+const schema = (max = Number.MAX_SAFE_INTEGER) =>
+    z.object({
+        count: z
+            .string()
+            .trim()
+            .regex(/^\d+$/, 'Escriba una cantidad entera.')
+            .transform(Number)
+            .pipe(
+                z
+                    .number()
+                    .min(1, 'Debe generar al menos un producto.')
+                    .max(max, `No puede superar ${max}.`),
+            ),
+    });
 
 export function BulkLoadPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const [page, setPage] = useState(1);
+    const fetch = useCallback((signal: AbortSignal) => listBulkLoads(page, signal), [page]);
+    const list = usePolling(fetch, hasRunning);
     const [failure, setFailure] = useState('');
+    const [actionFailure, setActionFailure] = useState('');
+    const [notice, setNotice] = useState('');
+    const [undoing, setUndoing] = useState<number>();
+    // Tras una acción, el detalle vuelve a consultar aunque ya se hubiera detenido.
+    const [changes, setChanges] = useState(0);
     const {
         register,
         handleSubmit,
         formState: { errors, isSubmitting },
     } = useForm<{ count: string }, unknown, { count: number }>({
-        resolver: zodResolver(schema),
+        resolver: zodResolver(schema(list.data?.maxProducts)),
         defaultValues: { count: '100000' },
     });
 
+    const changed = () => {
+        setChanges((current) => current + 1);
+        list.refresh();
+    };
+
     const submit = handleSubmit(async ({ count }) => {
         setFailure('');
+        setNotice('');
         try {
             const load = await generateProducts(count);
+            setPage(1);
+            list.refresh();
             await navigate(`/bulk-loads/${load.bulkLoadId}`);
         } catch (error) {
             setFailure(toApiError(error).message);
         }
     });
+
+    const loads = list.data?.items ?? [];
 
     return (
         <>
@@ -66,72 +92,87 @@ export function BulkLoadPage() {
                     Generar
                 </button>
             </form>
-            {id && !failure && <Progress key={id} id={id} />}
-        </>
-    );
-}
-
-/** Consulta la carga cada pocos segundos, sin peticiones solapadas, hasta que termina (R78F). */
-function Progress({ id }: { id: string }) {
-    const [load, setLoad] = useState<BulkLoad>();
-    const [error, setError] = useState('');
-
-    useEffect(() => {
-        const controller = new AbortController();
-        let timer: ReturnType<typeof setTimeout>;
-
-        const poll = async () => {
-            try {
-                const current = await getBulkLoad(id, controller.signal);
-                if (controller.signal.aborted) {
-                    return;
-                }
-                setLoad(current);
-                setError('');
-                if (current.status === 'Completada' || current.status === 'Fallida') {
-                    return;
-                }
-            } catch (failure) {
-                if (controller.signal.aborted) {
-                    return;
-                }
-                setError(toApiError(failure).message);
-                // Una carga inexistente o un identificador inválido no se arreglan reintentando.
-                const status = axios.isAxiosError(failure) ? failure.response?.status : undefined;
-                if (status === 400 || status === 404) {
-                    return;
-                }
-            }
-            timer = setTimeout(poll, POLL_MILLISECONDS);
-        };
-
-        void poll();
-
-        return () => {
-            controller.abort();
-            clearTimeout(timer);
-        };
-    }, [id]);
-
-    const percent = load ? Math.floor((load.inserted / load.requested) * 100) : 0;
-
-    return (
-        <section aria-label="Avance de la carga" className="card mt-6 grid max-w-lg gap-3 p-6">
-            <h2>Carga {id}</h2>
-            {error && (
+            {id && !failure && <BulkLoadDetail key={`${id}-${changes}`} id={id} />}
+            {undoing !== undefined && (
+                <DeleteWithReasonForm
+                    key={undoing}
+                    label="Deshacer carga"
+                    question={`¿Deshacer la carga ${undoing}? Sus productos se eliminan; los vendidos se descontinúan.`}
+                    remove={async (reason) => {
+                        const result = await undoBulkLoad(undoing, reason);
+                        setNotice(
+                            `Carga ${undoing} deshecha: ${result.deleted} productos eliminados y ${result.discontinued} descontinuados.`,
+                        );
+                    }}
+                    onDeleted={() => {
+                        setUndoing(undefined);
+                        changed();
+                    }}
+                    onCancel={() => setUndoing(undefined)}
+                />
+            )}
+            {notice && <p className="my-4">{notice}</p>}
+            {(list.error || actionFailure) && (
                 <p className="error" role="alert">
-                    {error}
+                    {actionFailure || list.error}
                 </p>
             )}
-            {load && (
-                <>
-                    <progress aria-label="Avance" max={load.requested} value={load.inserted} />
-                    <p role="status">
-                        {STATUS_LABELS[load.status]}: {percent} % ({load.inserted} de{' '}
-                        {load.requested} productos insertados)
-                    </p>
-                </>
+            <div className="table-card mt-6">
+                <table aria-label="Cargas">
+                    <thead>
+                        <tr>
+                            <th>Carga</th>
+                            <th>Genera</th>
+                            <th>Estado</th>
+                            <th>Avance</th>
+                            <th>Fallidos</th>
+                            <th>Solicitada</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {loads.map((load) => (
+                            <tr key={load.bulkLoadId}>
+                                <td>
+                                    <Link to={`/bulk-loads/${load.bulkLoadId}`}>
+                                        Carga {load.bulkLoadId}
+                                    </Link>
+                                </td>
+                                <td>{load.target === 'Ordenes' ? 'Órdenes' : 'Productos'}</td>
+                                <td>{STATUS_LABELS[load.status]}</td>
+                                <td>
+                                    {percentOf(load)} % ({load.inserted} de {load.requested})
+                                </td>
+                                <td>{load.failed}</td>
+                                <td>{new Date(load.requestedAt).toLocaleString()}</td>
+                                <td>
+                                    <BulkLoadActions
+                                        load={load}
+                                        onChanged={changed}
+                                        onUndo={() => setUndoing(load.bulkLoadId)}
+                                        onFailure={setActionFailure}
+                                    />
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {list.data && list.data.totalPages > 1 && (
+                <p className="mt-4 flex items-center gap-3">
+                    <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                        Anterior
+                    </button>
+                    Página {page} de {list.data.totalPages}
+                    <button
+                        type="button"
+                        disabled={page >= list.data.totalPages}
+                        onClick={() => setPage(page + 1)}
+                    >
+                        Siguiente
+                    </button>
+                </p>
             )}
-        </section>
+        </>
     );
 }

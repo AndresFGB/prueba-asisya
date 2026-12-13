@@ -380,7 +380,7 @@ Reglas de correspondencia:
 | ID | Asunto | Tratamiento |
 |---|---|---|
 | AA-01 | Conexiones a PostgreSQL con varias réplicas: réplicas × tamaño del pool no debe superar `max_connections` (100 por defecto en PostgreSQL; el pool de Npgsql también admite 100 por defecto) | Por decidir: tamaño máximo del pool por réplica como valor configurable |
-| AA-02 | Una carga interrumpida por una caída queda En proceso | Aceptado en la entrega 1 (S-18); la fase 2 la retoma con arrendamiento y semilla |
+| AA-02 | Una carga interrumpida por una caída queda En proceso | Resuelto en la fase 2: al vencer el arrendamiento otra réplica (o la misma) la retoma; la semilla regenera los lotes pendientes iguales y la posición única impide duplicados |
 | AA-03 | PostgreSQL es una sola instancia | Aceptado en local; en la nube, base de datos administrada con réplicas de lectura |
 | AA-04 | La caché es por réplica | Aceptado (AD-08); en la nube, Redis compartido |
 

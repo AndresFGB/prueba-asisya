@@ -1,4 +1,6 @@
+using Catalog.Application.Audit;
 using Catalog.Application.BulkLoads;
+using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Domain.Entities;
@@ -17,10 +19,17 @@ public class BulkLoadServiceTests
     private readonly Mock<ICategoryRepository> _categories = new(MockBehavior.Strict);
     private readonly Mock<IOrderBulkLoadStore> _orderStore = new(MockBehavior.Strict);
     private readonly Mock<TimeProvider> _clock = new(MockBehavior.Strict);
+    private readonly Mock<IAuditContext> _context = new();
+    private readonly Mock<IRandomSource> _random = new();
+    private readonly Mock<ICatalogCache> _cache = new(MockBehavior.Strict);
+    private readonly FakeAuditTrail _audit = new();
 
     public BulkLoadServiceTests()
     {
         _clock.Setup(clock => clock.GetUtcNow()).Returns(Now);
+        _context.Setup(context => context.IpAddress).Returns("10.0.0.7");
+        _context.Setup(context => context.UserId).Returns(42);
+        _random.Setup(random => random.Next(0, int.MaxValue)).Returns(1234);
     }
 
     [Fact]
@@ -88,6 +97,7 @@ public class BulkLoadServiceTests
         Assert.Equal(3, saved.TotalBatches);
         Assert.Equal(Now.UtcDateTime, saved.RequestedAt);
         Assert.Equal(BulkLoadStatus.Pendiente, saved.Status);
+        Assert.Equal((1234, "10.0.0.7"), (saved.Seed, saved.SourceIp));
     }
 
     [Fact]
@@ -146,6 +156,58 @@ public class BulkLoadServiceTests
         Assert.Equal(3, Assert.Single(response!.Errors).Position);
     }
 
+    [Fact]
+    public async Task List_maps_the_page_with_the_configured_maximum()
+    {
+        _loads.Setup(repository => repository.ListAsync(20, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((new[] { new BulkLoad { BulkLoadId = 3 } }, 21));
+
+        var page = await Service().ListAsync(new BulkLoadListQuery { Page = 2 }, CancellationToken.None);
+
+        Assert.Equal(3, Assert.Single(page!.Items).BulkLoadId);
+        Assert.Equal((21, 2, 100_000), (page.TotalCount, page.TotalPages, page.MaxProducts));
+        Assert.Null(await Service().ListAsync(new BulkLoadListQuery { PageSize = 101 }, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(true, false, BulkLoadActionStatus.Done)]
+    [InlineData(false, true, BulkLoadActionStatus.NotAllowed)]
+    [InlineData(false, false, BulkLoadActionStatus.NotFound)]
+    public async Task Cancel_and_retry_report_the_outcome_and_audit_it(
+        bool applied,
+        bool exists,
+        BulkLoadActionStatus expected)
+    {
+        _loads.Setup(repository => repository.TryCancelAsync(9, Now.UtcDateTime, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(applied);
+        _loads.Setup(repository => repository.TryRetryAsync(9, It.IsAny<CancellationToken>())).ReturnsAsync(applied);
+        _loads.Setup(repository => repository.FindAsync(9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(applied || exists ? new BulkLoad { BulkLoadId = 9 } : null);
+
+        var cancelled = await Service().CancelAsync(9, CancellationToken.None);
+        var retried = await Service().RetryAsync(9, CancellationToken.None);
+
+        Assert.Equal((expected, expected), (cancelled.Status, retried.Status));
+        Assert.Equal(["Cancelar", "Reintentar"], _audit.Drafts.Select(draft => draft.Action));
+        Assert.All(_audit.Drafts, draft => Assert.Equal(applied, draft.Failure is null));
+    }
+
+    [Fact]
+    public async Task Undo_reports_both_counts_and_forgets_the_touched_products()
+    {
+        _loads.Setup(repository => repository.TryUndoAsync(9, 42, Now.UtcDateTime, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BulkLoadUndo([1, 2], [3]));
+        _loads.Setup(repository => repository.FindAsync(9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BulkLoad { BulkLoadId = 9, Status = BulkLoadStatus.Deshecha });
+        _cache.Setup(cache => cache.Remove(It.IsAny<string>()));
+
+        var result = await Service().UndoAsync(9, " obsoleta ", CancellationToken.None);
+
+        Assert.Equal((2, 1, "Deshecha"), (result.Response!.Deleted, result.Response.Discontinued, result.Response.Load.Status));
+        Assert.Equal("obsoleta", Assert.Single(_audit.Drafts).Reason);
+        _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Exactly(3));
+    }
+
     private BulkLoadService Service() =>
         new(
             _loads.Object,
@@ -153,7 +215,11 @@ public class BulkLoadServiceTests
             _orderStore.Object,
             Microsoft.Extensions.Options.Options.Create(new BulkLoadOptions()),
             _clock.Object,
-            new FakeAuditTrail());
+            _audit,
+            _context.Object,
+            _random.Object,
+            Microsoft.Extensions.Options.Options.Create(new PaginationOptions()),
+            _cache.Object);
 
     private void SetupCategories()
     {

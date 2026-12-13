@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IBulkLoadWriter, BulkLoadWriter>();
         services.AddScoped<IOrderBulkLoadStore, OrderBulkLoadStore>();
         services.AddSingleton<IRandomSource, SystemRandomSource>();
+        services.AddSingleton<IRandomSourceFactory, SeededRandomSourceFactory>();
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
 
         return services;

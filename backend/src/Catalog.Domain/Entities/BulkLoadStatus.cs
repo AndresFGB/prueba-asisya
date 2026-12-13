@@ -1,8 +1,7 @@
 namespace Catalog.Domain.Entities;
 
 /// <summary>
-/// Estado de una carga masiva (R09I, S-18). En la entrega 1 no existe el estado Parcial:
-/// una carga con lotes confirmados que falla queda Fallida.
+/// Estado de una carga masiva (R09I, R31F–R33F). Parcial: algún lote no se confirmó.
 /// </summary>
 public enum BulkLoadStatus
 {
@@ -10,4 +9,7 @@ public enum BulkLoadStatus
     EnProceso,
     Completada,
     Fallida,
+    Parcial,
+    Cancelada,
+    Deshecha,
 }

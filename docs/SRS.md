@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 1.2  
+**Versión del documento:** 1.3  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -24,6 +24,7 @@
 | 1.0 | 13/12/2026 | La carga masiva guarda su destino (Target: Productos u Ordenes) para que la generación de ventas reutilice cola, seguimiento y errores; se consulta en `GET /products/bulk-loads/{id}` (R71F, ED-05). |
 | 1.1 | 13/12/2026 | El motivo de R25F y R26F viaja en el parámetro `reason` de la consulta (hasta 200 caracteres), y CreatedBy y CreatedAt admiten vacío en los productos anteriores a la fase 2 (ED-01). |
 | 1.2 | 13/12/2026 | Contrato de la concurrencia optimista: productos y categorías devuelven `version`; los PUT la exigen en el cuerpo (400 si falta) y, si está desactualizada, responden 409 con `type` `urn:catalog:stale-data`. `Cache-Control: no-cache` con token lee sin caché (R39F, R51F, ED-02). |
+| 1.3 | 13/12/2026 | Control de las cargas: contrato de listar, cancelar, reintentar y deshacer; estados Parcial, Cancelada y Deshecha; un lote fallido ya no detiene la carga; ED-05 guarda los lotes confirmados (DoneBatches) y la auditoría suma la acción Reanudar. |
 
 ## 1. Introducción
 
@@ -292,7 +293,7 @@ Evento que deja constancia de una operación. Existe para responder quién hizo 
 | AuditId | long | Identificador único, generado por la base de datos. |
 | UserId | int? | Usuario que realizó la acción; vacío en un inicio de sesión fallido. |
 | UserName | string | Nombre de usuario usado. |
-| Action | string | Acción: Crear, Actualizar, Eliminar, Generar, Importar, Cancelar, Reintentar, Deshacer o IniciarSesión. |
+| Action | string | Acción: Crear, Actualizar, Eliminar, Generar, Importar, Cancelar, Reintentar, Deshacer, Reanudar o IniciarSesión. |
 | EntityType | string | Tipo de entidad afectada (Producto, Categoría, Carga o Sesión). |
 | EntityId | string | Identificador de la entidad afectada. |
 | OccurredAt | datetime | Fecha y hora del evento, en UTC. |
@@ -325,6 +326,7 @@ Proceso que genera o importa productos por lotes en segundo plano. Existe para s
 | Seed | int? | Semilla del generador, para regenerar un lote igual al reanudar (fase 2). |
 | TotalBatches | int | Cantidad total de lotes. |
 | ConfirmedBatches | int | Lotes confirmados. |
+| DoneBatches | int[] | Números de los lotes confirmados, para reintentar o reanudar solo los que faltan (fase 2). |
 | Inserted | int | Productos insertados. |
 | Failed | int | Registros fallidos (fase 2). |
 | Status | string | Estado según la figura de estados de la carga; en la entrega 1: Pendiente, En proceso, Completada o Fallida. |
@@ -646,6 +648,15 @@ Códigos: 202 con `Location: /api/products/bulk-loads/{id}`; 400 si el cuerpo es
 Valores de `status`: `Pendiente`, `EnProceso`, `Completada`, `Fallida`.
 
 En la entrega 1, Fallida incluye el caso con lotes ya confirmados; el estado Parcial es de la fase 2.
+
+**Control de las cargas (fase 2, versión 1.3).** Los estados suman `Parcial` (algunos lotes confirmados), `Cancelada` y `Deshecha`; un lote fallido no detiene los demás. La respuesta añade `target`, `failed`, `cancelRequested`, `resumeCount` y `errors` (`position`, `batchNumber`, `field`, `code`, `message`; hasta 1.000 por carga, solo en la consulta por id).
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /products/bulk-loads?page=&pageSize=` | 200 con `items` (de la más reciente a la más antigua), `page`, `pageSize`, `totalCount`, `totalPages` y `maxProducts` (máximo admitido por carga); 400 si la página es inválida. |
+| `POST /products/bulk-loads/{id}/cancel` | 200 con la carga; 404 si no existe; 409 si no está Pendiente ni En proceso. La carga termina `Cancelada` al acabar el lote en curso. |
+| `POST /products/bulk-loads/{id}/retry` | 202 con la carga; 404; 409 si no está Parcial ni Fallida. |
+| `DELETE /products/bulk-loads/{id}?reason=` | 200 con `load`, `deleted` y `discontinued` (los productos vendidos se descontinúan); 400 sin motivo; 404; 409 si no ha terminado, ya está Deshecha o es de órdenes. |
 
 #### R05F — Generar productos aleatorios en forma masiva
 

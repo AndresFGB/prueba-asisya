@@ -110,8 +110,19 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                     b.Property<int>("BatchSize")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("CancelRequested")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("ConfirmedBatches")
                         .HasColumnType("integer");
+
+                    b.PrimitiveCollection<int[]>("DoneBatches")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer[]")
+                        .HasDefaultValueSql("'{}'::integer[]");
 
                     b.Property<int>("Failed")
                         .ValueGeneratedOnAdd()
@@ -123,6 +134,9 @@ namespace Catalog.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Inserted")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ProcessedBy")
                         .HasMaxLength(100)
@@ -137,10 +151,22 @@ namespace Catalog.Infrastructure.Persistence.Migrations
                     b.Property<int>("RequestedBy")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ResumeCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<int?>("Seed")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SourceIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
 
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
@@ -170,7 +196,7 @@ namespace Catalog.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_BulkLoads_Requested", "\"Requested\" > 0");
 
-                            t.HasCheckConstraint("CK_BulkLoads_Status", "\"Status\" IN ('Pendiente','EnProceso','Completada','Fallida')");
+                            t.HasCheckConstraint("CK_BulkLoads_Status", "\"Status\" IN ('Pendiente','EnProceso','Completada','Fallida','Parcial','Cancelada','Deshecha')");
 
                             t.HasCheckConstraint("CK_BulkLoads_Target", "\"Target\" IN ('Productos','Ordenes')");
                         });

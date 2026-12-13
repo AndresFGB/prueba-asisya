@@ -10,12 +10,10 @@ public interface IOrderBulkLoadStore
 
     /// <summary>
     /// En una transacción: reparte las existencias (<see cref="OrderAllocation"/>), guarda órdenes,
-    /// errores (hasta <paramref name="maxErrors"/> por carga) y avance. Devuelve los productos vendidos.
+    /// errores y avance. Devuelve los productos vendidos; vacío si el lote ya estaba confirmado.
     /// </summary>
     Task<IReadOnlyCollection<int>> WriteBatchAsync(
-        int bulkLoadId,
-        int batchNumber,
+        BulkBatch batch,
         IReadOnlyList<OrderDraft> drafts,
-        int maxErrors,
         CancellationToken ct);
 }

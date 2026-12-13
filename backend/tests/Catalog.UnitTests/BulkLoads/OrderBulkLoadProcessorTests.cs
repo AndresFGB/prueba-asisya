@@ -24,7 +24,7 @@ public class OrderBulkLoadProcessorTests
     }
 
     [Fact]
-    public async Task Process_writes_every_batch_with_its_positions_and_completes()
+    public async Task Process_writes_every_batch_with_its_positions_and_finishes()
     {
         _store.Setup(store => store.GetSeedDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Data);
         var batches = new List<(int Size, int First)>();
@@ -32,10 +32,9 @@ public class OrderBulkLoadProcessorTests
             .Callback<int, int, OrderSeedData, DateTime>((size, first, _, _) => batches.Add((size, first)))
             .Returns([]);
         _store.Setup(store => store.WriteBatchAsync(
-                5, It.IsAny<int>(), It.IsAny<IReadOnlyList<OrderDraft>>(), 1_000, It.IsAny<CancellationToken>()))
+                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<OrderDraft>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([31]);
-        _writer.Setup(writer => writer.CompleteAsync(5, Now.UtcDateTime, It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+        Finishes();
 
         await Processor().ProcessAsync(Load(), CancellationToken.None);
 
@@ -44,21 +43,38 @@ public class OrderBulkLoadProcessorTests
     }
 
     [Fact]
-    public async Task A_failing_batch_marks_the_load_failed_and_propagates()
+    public async Task A_failing_batch_is_recorded_and_the_load_is_finished()
     {
-        _store.Setup(store => store.GetSeedDataAsync(It.IsAny<CancellationToken>()))
+        _store.Setup(store => store.GetSeedDataAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Data);
+        _generator.Setup(generator => generator.Generate(It.IsAny<int>(), It.IsAny<int>(), Data, Now.UtcDateTime))
+            .Returns([]);
+        _store.Setup(store => store.WriteBatchAsync(
+                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<OrderDraft>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException());
-        _writer.Setup(writer => writer.FailAsync(5, Now.UtcDateTime, It.IsAny<CancellationToken>()))
+        _writer.Setup(writer => writer.FailBatchAsync(
+                It.IsAny<BulkBatch>(), BulkLoadProcessor.BatchFailed, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        Finishes();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => Processor().ProcessAsync(Load(), CancellationToken.None));
+        await Processor().ProcessAsync(Load(), CancellationToken.None);
 
+        _writer.Verify(
+            writer => writer.FailBatchAsync(
+                It.IsAny<BulkBatch>(), BulkLoadProcessor.BatchFailed, It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Exactly(3));
         _writer.VerifyAll();
     }
 
+    private void Finishes()
+    {
+        _writer.Setup(writer => writer.RenewLeaseAsync(5, "r1", It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _writer.Setup(writer => writer.FinishAsync(5, "r1", Now.UtcDateTime, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+    }
+
     private static BulkLoad Load() =>
-        new() { BulkLoadId = 5, Requested = 10_001, BatchSize = 5_000, TotalBatches = 3 };
+        new() { BulkLoadId = 5, ProcessedBy = "r1", Requested = 10_001, BatchSize = 5_000, TotalBatches = 3 };
 
     private OrderBulkLoadProcessor Processor() =>
         new(

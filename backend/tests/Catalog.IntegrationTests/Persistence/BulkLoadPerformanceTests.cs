@@ -20,18 +20,19 @@ public class BulkLoadPerformanceTests(PostgresFixture fixture, ITestOutputHelper
         try
         {
             var seed = await SeedAsync(connectionString);
-            var generator = new ProductGenerator(new SystemRandomSource());
+            var generator = new ProductGenerator();
+            var random = new SystemRandomSource();
             var categories = new BulkLoadCategories(seed.ServersId, seed.CloudId);
-            var batchProducts = generator.Generate(10_000, seed.BulkLoadId, categories);
-            var singleProducts = generator.Generate(10_000, seed.BulkLoadId, categories);
+            var batchProducts = generator.Generate(10_000, seed.BulkLoadId, categories, random);
+            var singleProducts = generator.Generate(10_000, seed.BulkLoadId, categories, random);
 
             // La primera escritura paga costos de una sola vez (conexión, tipos de la base y compilación JIT),
             // que el caso uno por uno no mide porque parte de una conexión ya abierta. Se hacen antes de medir.
             await using (var context = PostgresFixture.CreateDbContext(connectionString))
             {
                 await new BulkLoadWriter(context).WriteBatchAsync(
-                    seed.BulkLoadId,
-                    generator.Generate(100, seed.BulkLoadId, categories),
+                    Batch(seed.BulkLoadId, 1),
+                    generator.Generate(100, seed.BulkLoadId, categories, random),
                     CancellationToken.None);
             }
 
@@ -40,11 +41,11 @@ public class BulkLoadPerformanceTests(PostgresFixture fixture, ITestOutputHelper
             {
                 var writer = new BulkLoadWriter(context);
                 await writer.WriteBatchAsync(
-                    seed.BulkLoadId,
+                    Batch(seed.BulkLoadId, 2),
                     batchProducts.Take(5_000).ToArray(),
                     CancellationToken.None);
                 await writer.WriteBatchAsync(
-                    seed.BulkLoadId,
+                    Batch(seed.BulkLoadId, 3),
                     batchProducts.Skip(5_000).ToArray(),
                     CancellationToken.None);
             }
@@ -86,6 +87,8 @@ public class BulkLoadPerformanceTests(PostgresFixture fixture, ITestOutputHelper
         }
     }
 
+    private static BulkBatch Batch(int bulkLoadId, int number) => new(bulkLoadId, "r1", number, 1, 5_000, 1_000);
+
     private const string InsertSql = """
         INSERT INTO "Products"
             ("ProductName","CategoryId","QuantityPerUnit","UnitPrice",
@@ -113,8 +116,8 @@ public class BulkLoadPerformanceTests(PostgresFixture fixture, ITestOutputHelper
             """
             INSERT INTO "BulkLoads"
                 ("RequestedBy","RequestedAt","Source","Requested","BatchSize",
-                 "TotalBatches","ConfirmedBatches","Inserted","Status")
-            VALUES (@user, @now, 'Generador', 10000, 5000, 2, 0, 0, 'EnProceso')
+                 "TotalBatches","ConfirmedBatches","Inserted","Status","ProcessedBy")
+            VALUES (@user, @now, 'Generador', 10100, 5000, 3, 0, 0, 'EnProceso', 'r1')
             RETURNING "BulkLoadId"
             """,
             connection);

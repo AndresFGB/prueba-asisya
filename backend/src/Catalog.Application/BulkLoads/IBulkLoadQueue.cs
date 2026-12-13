@@ -2,8 +2,12 @@ using Catalog.Domain.Entities;
 
 namespace Catalog.Application.BulkLoads;
 
-/// <summary>Toma una carga Pendiente y la marca EnProceso sin ventana de carrera (R26NF).</summary>
+/// <summary>Toma una carga sin ventana de carrera (R26NF).</summary>
 public interface IBulkLoadQueue
 {
-    Task<BulkLoad?> TryClaimNextAsync(string replicaName, DateTime nowUtc, CancellationToken ct);
+    /// <summary>
+    /// Una Pendiente, o una En proceso cuyo arrendamiento venció (R24NF). Si tenía dueño es una
+    /// reanudación: se cuenta y se audita en la misma transacción (R46NF).
+    /// </summary>
+    Task<BulkLoad?> TryClaimNextAsync(string replicaName, DateTime nowUtc, TimeSpan lease, CancellationToken ct);
 }

@@ -29,34 +29,46 @@ public class OrderBulkLoadStore(CatalogDbContext context) : IOrderBulkLoadStore
                 .Select(product => product.ProductId).ToListAsync(ct));
 
     public async Task<IReadOnlyCollection<int>> WriteBatchAsync(
-        int bulkLoadId,
-        int batchNumber,
+        BulkBatch batch,
         IReadOnlyList<OrderDraft> drafts,
-        int maxErrors,
         CancellationToken ct)
     {
         await context.Database.OpenConnectionAsync(ct);
         await using var transaction = await context.Database.BeginTransactionAsync(ct);
         var connection = (NpgsqlConnection)context.Database.GetDbConnection();
 
+        // Primero la carga: si el lote ya se confirmó o cambió de dueño, no se toca nada (R25NF).
+        var confirmed = await context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE "BulkLoads"
+            SET "DoneBatches" = array_append("DoneBatches", {batch.Number}),
+                "ConfirmedBatches" = "ConfirmedBatches" + 1
+            WHERE "BulkLoadId" = {batch.BulkLoadId} AND "Status" = 'EnProceso' AND "ProcessedBy" = {batch.Owner}
+              AND NOT ({batch.Number} = ANY("DoneBatches"))
+            """,
+            ct);
+        if (confirmed == 0)
+        {
+            return [];
+        }
+
         var productIds = drafts.SelectMany(draft => draft.Lines).Select(line => line.ProductId).Distinct().ToArray();
         var stock = await LockProductsAsync(connection, productIds, ct);
-        var allocation = OrderAllocation.Allocate(bulkLoadId, batchNumber, drafts, stock);
+        var allocation = OrderAllocation.Allocate(batch.BulkLoadId, batch.Number, drafts, stock);
 
         await SubtractStockAsync(connection, allocation.SoldUnits, ct);
         await AssignOrderIdsAsync(connection, allocation.Orders, ct);
         await CopyOrdersAsync(connection, allocation.Orders, ct);
         await CopyDetailsAsync(connection, allocation.Orders, ct);
-        await InsertErrorsAsync(bulkLoadId, allocation.Errors, maxErrors, ct);
+        await InsertErrorsAsync(batch.BulkLoadId, allocation.Errors, batch.MaxErrors, ct);
 
-        var updated = await context.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE \"BulkLoads\" SET \"ConfirmedBatches\" = \"ConfirmedBatches\" + 1, \"Inserted\" = \"Inserted\" + {allocation.Orders.Count}, \"Failed\" = \"Failed\" + {allocation.Errors.Count} WHERE \"BulkLoadId\" = {bulkLoadId} AND \"Status\" = 'EnProceso'",
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE "BulkLoads"
+            SET "Inserted" = "Inserted" + {allocation.Orders.Count}, "Failed" = "Failed" + {allocation.Errors.Count}
+            WHERE "BulkLoadId" = {batch.BulkLoadId}
+            """,
             ct);
-
-        if (updated != 1)
-        {
-            throw new InvalidOperationException($"La carga {bulkLoadId} no está EnProceso.");
-        }
 
         await transaction.CommitAsync(ct);
 

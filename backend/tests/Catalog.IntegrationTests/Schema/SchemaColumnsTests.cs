@@ -152,6 +152,12 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("FinishedAt", "timestamp with time zone"),
             new("Target", "character varying", 20, Nullable: false, Default: "'Productos'::character varying"),
             new("Failed", "integer", Nullable: false, Default: "0"),
+            new("SourceIp", "character varying", 45),
+            new("Seed", "integer"),
+            new("CancelRequested", "boolean", Nullable: false, Default: "false"),
+            new("LeaseUntil", "timestamp with time zone"),
+            new("ResumeCount", "integer", Nullable: false, Default: "0"),
+            new("DoneBatches", "ARRAY", Nullable: false, Default: "'{}'::integer[]"),
         ],
         ["BulkLoadErrors"] =
         [

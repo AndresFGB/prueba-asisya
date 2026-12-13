@@ -20,6 +20,8 @@ public static class BulkLoadMappings
             Inserted = load.Inserted,
             Failed = load.Failed,
             ProcessedBy = load.ProcessedBy,
+            CancelRequested = load.CancelRequested,
+            ResumeCount = load.ResumeCount,
             RequestedBy = load.RequestedBy,
             RequestedAt = load.RequestedAt,
             StartedAt = load.StartedAt,

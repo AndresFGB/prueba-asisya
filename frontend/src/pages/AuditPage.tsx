@@ -5,7 +5,17 @@ import { Field } from '../components/Field';
 import { useResource } from '../components/useResource';
 import { formatDate } from '../orders/orderSchema';
 
-const ACTIONS = ['Crear', 'Actualizar', 'Eliminar', 'Generar', 'IniciarSesión'];
+const ACTIONS = [
+    'Crear',
+    'Actualizar',
+    'Eliminar',
+    'Generar',
+    'Cancelar',
+    'Reintentar',
+    'Deshacer',
+    'Reanudar',
+    'IniciarSesión',
+];
 const ENTITIES = ['Producto', 'Categoría', 'Carga', 'Sesión'];
 
 /** Eventos de auditoría con filtros, guardados en la URL, y su detalle (R50F). */

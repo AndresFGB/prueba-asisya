@@ -13,5 +13,8 @@ public class BulkLoadOptions
 
     public int PollIntervalMilliseconds { get; set; } = 2_000;
 
+    /// <summary>Sin renovar en este tiempo, otra réplica retoma la carga (R24NF).</summary>
+    public int LeaseSeconds { get; set; } = 30;
+
     public string ReplicaName { get; set; } = string.Empty;
 }

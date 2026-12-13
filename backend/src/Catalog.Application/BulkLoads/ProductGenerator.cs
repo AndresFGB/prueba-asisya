@@ -7,7 +7,7 @@ namespace Catalog.Application.BulkLoads;
 /// Genera los productos aleatorios de una carga (R05I, R06F, diseño D7). El orden de las
 /// llamadas a <see cref="IRandomSource"/> es parte del contrato de las pruebas.
 /// </summary>
-public sealed class ProductGenerator(IRandomSource random) : IProductGenerator
+public sealed class ProductGenerator : IProductGenerator
 {
     /// <summary>Plantilla de nombre y valores posibles de cada grupo, en orden.</summary>
     public sealed record NameTemplate(string Format, string[][] Options)
@@ -38,7 +38,11 @@ public sealed class ProductGenerator(IRandomSource random) : IProductGenerator
         new("Respaldo en la nube {0} GB", [["100", "500", "1000"]]),
     ];
 
-    public IReadOnlyList<Product> Generate(int count, int bulkLoadId, BulkLoadCategories categories)
+    public IReadOnlyList<Product> Generate(
+        int count,
+        int bulkLoadId,
+        BulkLoadCategories categories,
+        IRandomSource random)
     {
         var products = new List<Product>(count);
         for (var i = 0; i < count; i++)

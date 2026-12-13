@@ -1,183 +1,174 @@
 using Catalog.Application.BulkLoads;
 using Catalog.Application.Categories;
+using Catalog.Application.Options;
 using Catalog.Domain.Entities;
 using Moq;
 
 namespace Catalog.UnitTests.BulkLoads;
 
-/// <summary>Procesamiento por lotes con reloj, generador y escritor simulados (R05F, R23NF, S-18).</summary>
+/// <summary>Procesamiento por lotes con reloj, generador y escritor simulados (R05F, R23NF, R24NF, R31F).</summary>
 public class BulkLoadProcessorTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
 
     private readonly Mock<ICategoryRepository> _categories = new(MockBehavior.Strict);
     private readonly Mock<IProductGenerator> _generator = new(MockBehavior.Strict);
+    private readonly Mock<IRandomSourceFactory> _random = new(MockBehavior.Strict);
     private readonly Mock<IBulkLoadWriter> _writer = new(MockBehavior.Strict);
     private readonly Mock<TimeProvider> _clock = new(MockBehavior.Strict);
+    private readonly List<BulkBatch> _written = [];
+    private readonly List<string> _failures = [];
+    private readonly List<int> _seeds = [];
 
     public BulkLoadProcessorTests()
     {
         _clock.Setup(clock => clock.GetUtcNow()).Returns(Now);
+        _random.Setup(factory => factory.Create(It.IsAny<int>()))
+            .Callback<int>(_seeds.Add)
+            .Returns(Mock.Of<IRandomSource>());
+        _generator.Setup(generator => generator.Generate(
+                It.IsAny<int>(), 5, It.IsAny<BulkLoadCategories>(), It.IsAny<IRandomSource>()))
+            .Returns((int count, int _, BulkLoadCategories _, IRandomSource _) =>
+                Enumerable.Range(0, count).Select(_ => new Product()).ToArray());
+        Lease(false);
+        _writer.Setup(writer => writer.WriteBatchAsync(
+                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
+            .Callback<BulkBatch, IReadOnlyList<Product>, CancellationToken>((batch, products, _) =>
+            {
+                Assert.Equal(batch.FirstRow, products[0].LoadPosition);
+                _written.Add(batch);
+            })
+            .Returns(Task.CompletedTask);
+        _writer.Setup(writer => writer.FailBatchAsync(
+                It.IsAny<BulkBatch>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<BulkBatch, string, string, CancellationToken>((batch, code, _, _) =>
+                _failures.Add($"{batch.Number}:{code}"))
+            .Returns(Task.CompletedTask);
+        _writer.Setup(writer => writer.FinishAsync(5, "r1", Now.UtcDateTime, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        SetupCategories(cloud: true);
     }
 
     [Fact]
-    public async Task Process_writes_every_batch_from_the_confirmed_count_and_completes()
+    public async Task Process_writes_every_batch_renewing_the_lease_and_finishes()
     {
-        var load = Load(requested: 10_001, batchSize: 5_000, confirmedBatches: 0);
-        SetupCategories();
-        var sizes = new List<int>();
-        var written = new List<int>();
-        SetupGenerator(sizes);
-        _writer.Setup(writer => writer.WriteBatchAsync(
-                5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
-            .Callback<int, IReadOnlyList<Product>, CancellationToken>(
-                (_, products, _) => written.Add(products.Count))
-            .Returns(Task.CompletedTask);
-        _writer.Setup(writer => writer.CompleteAsync(5, Now.UtcDateTime, It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+        await Service().ProcessAsync(Load(), CancellationToken.None);
 
-        await Service().ProcessAsync(load, CancellationToken.None);
-
-        Assert.Equal([5_000, 5_000, 1], sizes);
-        Assert.Equal([5_000, 5_000, 1], written);
+        Assert.Equal([(1, 1, 5_000), (2, 5_001, 5_000), (3, 10_001, 1)], _written.Select(b => (b.Number, b.FirstRow, b.Size)));
         _writer.Verify(
-            writer => writer.WriteBatchAsync(5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()),
+            writer => writer.RenewLeaseAsync(5, "r1", Now.UtcDateTime.AddSeconds(30), It.IsAny<CancellationToken>()),
             Times.Exactly(3));
-        _writer.Verify(
-            writer => writer.CompleteAsync(5, Now.UtcDateTime, It.IsAny<CancellationToken>()),
-            Times.Once);
+        VerifyFinished(Times.Once());
     }
 
     [Fact]
-    public async Task A_failure_on_the_second_batch_marks_the_load_failed_and_propagates()
+    public async Task Process_only_writes_the_pending_batches_with_the_same_seed_as_before()
     {
-        var load = Load(requested: 10_001, batchSize: 5_000, confirmedBatches: 0);
-        SetupCategories();
-        SetupGenerator([]);
-        _writer.SetupSequence(writer => writer.WriteBatchAsync(
-                5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask)
-            .ThrowsAsync(new InvalidOperationException());
-        _writer.Setup(writer => writer.FailAsync(5, Now.UtcDateTime, CancellationToken.None))
-            .Returns(Task.CompletedTask);
+        await Service().ProcessAsync(Load(), CancellationToken.None);
+        var first = _seeds.ToArray();
+        _seeds.Clear();
+        _written.Clear();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => Service().ProcessAsync(load, CancellationToken.None));
+        await Service().ProcessAsync(Load(1, 3), CancellationToken.None);
 
-        _writer.Verify(
-            writer => writer.WriteBatchAsync(5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
-        _writer.Verify(
-            writer => writer.FailAsync(5, Now.UtcDateTime, CancellationToken.None),
-            Times.Once);
-        _writer.Verify(
-            writer => writer.CompleteAsync(5, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Equal(2, Assert.Single(_written).Number);
+        Assert.Equal(first[1], Assert.Single(_seeds));
+        Assert.Equal(3, first.Distinct().Count());
     }
 
     [Fact]
-    public async Task Cancellation_does_not_change_the_load_state_and_propagates()
+    public async Task A_failing_batch_is_recorded_and_the_rest_are_still_written()
     {
-        var load = Load(requested: 10_001, batchSize: 5_000, confirmedBatches: 0);
-        SetupCategories();
-        SetupGenerator([]);
         _writer.Setup(writer => writer.WriteBatchAsync(
-                5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
+                It.Is<BulkBatch>(batch => batch.Number == 2),
+                It.IsAny<IReadOnlyList<Product>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException());
+
+        await Service().ProcessAsync(Load(), CancellationToken.None);
+
+        Assert.Equal([1, 3], _written.Select(batch => batch.Number));
+        Assert.Equal(["2:LoteFallido"], _failures);
+        VerifyFinished(Times.Once());
+    }
+
+    [Fact]
+    public async Task Shutting_down_leaves_the_load_as_it_is()
+    {
+        _writer.Setup(writer => writer.WriteBatchAsync(
+                It.IsAny<BulkBatch>(), It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => Service().ProcessAsync(load, CancellationToken.None));
+            () => Service().ProcessAsync(Load(), CancellationToken.None));
 
-        _writer.Verify(
-            writer => writer.FailAsync(5, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        _writer.Verify(
-            writer => writer.CompleteAsync(5, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.Empty(_failures);
+        VerifyFinished(Times.Never());
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(null, 0)]
+    public async Task Cancelling_or_losing_the_lease_stops_before_the_next_batch(bool? lease, int finished)
+    {
+        Lease(lease);
+
+        await Service().ProcessAsync(Load(), CancellationToken.None);
+
+        Assert.Empty(_written);
+        VerifyFinished(Times.Exactly(finished));
     }
 
     [Fact]
-    public async Task Missing_cloud_marks_the_load_failed_without_writing()
+    public async Task Missing_cloud_fails_every_batch_without_writing()
     {
-        var load = Load(requested: 10_001, batchSize: 5_000, confirmedBatches: 0);
-        _categories.Setup(repository => repository.FindByNameAsync(
-                BulkLoadCategories.ServersName, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Category { CategoryId = 10, CategoryName = "SERVIDORES" });
-        _categories.Setup(repository => repository.FindByNameAsync(
-                BulkLoadCategories.CloudName, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Category?)null);
-        _writer.Setup(writer => writer.FailAsync(5, Now.UtcDateTime, CancellationToken.None))
-            .Returns(Task.CompletedTask);
+        SetupCategories(cloud: false);
 
-        await Service().ProcessAsync(load, CancellationToken.None);
+        await Service().ProcessAsync(Load(), CancellationToken.None);
 
-        _writer.Verify(
-            writer => writer.FailAsync(5, Now.UtcDateTime, CancellationToken.None),
-            Times.Once);
-        _writer.Verify(
-            writer => writer.WriteBatchAsync(5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        _writer.Verify(
-            writer => writer.CompleteAsync(5, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public async Task Process_only_writes_the_batches_missing_after_the_confirmed_ones()
-    {
-        var load = Load(requested: 12_000, batchSize: 5_000, confirmedBatches: 2);
-        SetupCategories();
-        var sizes = new List<int>();
-        SetupGenerator(sizes);
-        _writer.Setup(writer => writer.WriteBatchAsync(
-                5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        _writer.Setup(writer => writer.CompleteAsync(5, Now.UtcDateTime, It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        await Service().ProcessAsync(load, CancellationToken.None);
-
-        Assert.Equal([2_000], sizes);
-        _writer.Verify(
-            writer => writer.WriteBatchAsync(5, It.IsAny<IReadOnlyList<Product>>(), It.IsAny<CancellationToken>()),
-            Times.Once);
-        _writer.Verify(
-            writer => writer.CompleteAsync(5, Now.UtcDateTime, It.IsAny<CancellationToken>()),
-            Times.Once);
+        Assert.Empty(_written);
+        Assert.Equal(["1:SinCategorias", "2:SinCategorias", "3:SinCategorias"], _failures);
+        VerifyFinished(Times.Once());
     }
 
     private BulkLoadProcessor Service() =>
-        new(_categories.Object, _generator.Object, _writer.Object, _clock.Object);
+        new(
+            _categories.Object,
+            _generator.Object,
+            _random.Object,
+            _writer.Object,
+            Microsoft.Extensions.Options.Options.Create(new BulkLoadOptions()),
+            _clock.Object);
 
-    private static BulkLoad Load(int requested, int batchSize, int confirmedBatches) =>
+    private void Lease(bool? cancel) =>
+        _writer.Setup(writer => writer.RenewLeaseAsync(5, "r1", It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(cancel);
+
+    private void VerifyFinished(Times times) =>
+        _writer.Verify(
+            writer => writer.FinishAsync(5, "r1", Now.UtcDateTime, It.IsAny<CancellationToken>()),
+            times);
+
+    private static BulkLoad Load(params int[] done) =>
         new()
         {
             BulkLoadId = 5,
             Status = BulkLoadStatus.EnProceso,
-            Requested = requested,
-            BatchSize = batchSize,
-            TotalBatches = (requested + batchSize - 1) / batchSize,
-            ConfirmedBatches = confirmedBatches,
+            ProcessedBy = "r1",
+            Seed = 77,
+            Requested = 10_001,
+            BatchSize = 5_000,
+            TotalBatches = 3,
+            DoneBatches = done,
         };
 
-    private void SetupCategories()
+    private void SetupCategories(bool cloud)
     {
         _categories.Setup(repository => repository.FindByNameAsync(
                 BulkLoadCategories.ServersName, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Category { CategoryId = 10, CategoryName = "SERVIDORES" });
         _categories.Setup(repository => repository.FindByNameAsync(
                 BulkLoadCategories.CloudName, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Category { CategoryId = 20, CategoryName = "CLOUD" });
-    }
-
-    private void SetupGenerator(List<int> sizes)
-    {
-        _generator.Setup(generator => generator.Generate(
-                It.IsAny<int>(), 5, It.IsAny<BulkLoadCategories>()))
-            .Callback<int, int, BulkLoadCategories>((count, _, _) => sizes.Add(count))
-            .Returns((int count, int _, BulkLoadCategories _) =>
-                (IReadOnlyList<Product>)Enumerable.Range(0, count)
-                    .Select(_ => new Product { BulkLoadId = 5 })
-                    .ToArray());
+            .ReturnsAsync(cloud ? new Category { CategoryId = 20, CategoryName = "CLOUD" } : null);
     }
 }

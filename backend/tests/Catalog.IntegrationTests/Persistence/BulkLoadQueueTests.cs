@@ -10,6 +10,7 @@ namespace Catalog.IntegrationTests.Persistence;
 public class BulkLoadQueueTests(PostgresFixture fixture)
 {
     private static readonly DateTime Now = new(2026, 12, 12, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly TimeSpan Lease = TimeSpan.FromSeconds(30);
 
     [Fact]
     public async Task Claim_takes_the_lowest_pending_load_and_marks_it_in_progress()
@@ -27,7 +28,7 @@ public class BulkLoadQueueTests(PostgresFixture fixture)
             await using var context = PostgresFixture.CreateDbContext(connectionString);
             var queue = new BulkLoadQueue(context);
 
-            var load = await queue.TryClaimNextAsync("r1", Now, CancellationToken.None);
+            var load = await queue.TryClaimNextAsync("r1", Now, Lease, CancellationToken.None);
 
             Assert.NotNull(load);
             Assert.Equal(1, load.BulkLoadId);
@@ -45,7 +46,7 @@ public class BulkLoadQueueTests(PostgresFixture fixture)
             await using var context = PostgresFixture.CreateDbContext(connectionString);
             var queue = new BulkLoadQueue(context);
 
-            var load = await queue.TryClaimNextAsync("r1", Now, CancellationToken.None);
+            var load = await queue.TryClaimNextAsync("r1", Now, Lease, CancellationToken.None);
 
             Assert.Null(load);
         });
@@ -66,9 +67,34 @@ public class BulkLoadQueueTests(PostgresFixture fixture)
             await using var context = PostgresFixture.CreateDbContext(connectionString);
             var queue = new BulkLoadQueue(context);
 
-            var load = await queue.TryClaimNextAsync("r1", Now, CancellationToken.None);
+            var load = await queue.TryClaimNextAsync("r1", Now, Lease, CancellationToken.None);
 
             Assert.Null(load);
+        });
+    }
+
+    [Fact]
+    public async Task An_abandoned_load_is_resumed_once_its_lease_expires()
+    {
+        await InDatabaseAsync(async connectionString =>
+        {
+            await using (var connection = new NpgsqlConnection(connectionString))
+            {
+                await connection.OpenAsync();
+                await InsertLoadAsync(connection, await InsertUserAsync(connection), "Pendiente");
+            }
+
+            await using var context = PostgresFixture.CreateDbContext(connectionString);
+            var queue = new BulkLoadQueue(context);
+            await queue.TryClaimNextAsync("caida", Now, Lease, CancellationToken.None);
+
+            Assert.Null(await queue.TryClaimNextAsync("r2", Now.AddSeconds(29), Lease, CancellationToken.None));
+            var load = await queue.TryClaimNextAsync("r2", Now.AddSeconds(31), Lease, CancellationToken.None);
+
+            Assert.Equal(("r2", 1, (DateTime?)Now), (load!.ProcessedBy, load.ResumeCount, load.StartedAt));
+            var log = Assert.Single(context.AuditLogs.ToList());
+            Assert.Equal(("Reanudar", "1"), (log.Action, log.EntityId));
+            Assert.Contains("lote 1, filas 1 a 10", log.NewValues, StringComparison.Ordinal);
         });
     }
 
@@ -91,7 +117,7 @@ public class BulkLoadQueueTests(PostgresFixture fixture)
             {
                 await using var context = PostgresFixture.CreateDbContext(connectionString);
                 var queue = new BulkLoadQueue(context);
-                return await queue.TryClaimNextAsync("r1", Now, CancellationToken.None);
+                return await queue.TryClaimNextAsync("r1", Now, Lease, CancellationToken.None);
             }));
 
             Assert.All(claims, Assert.NotNull);

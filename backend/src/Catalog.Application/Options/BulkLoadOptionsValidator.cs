@@ -11,7 +11,8 @@ public class BulkLoadOptionsValidator : IValidateOptions<BulkLoadOptions>
             (nameof(options.MaxProducts), options.MaxProducts),
             (nameof(options.BatchSize), options.BatchSize),
             (nameof(options.MaxErrors), options.MaxErrors),
-            (nameof(options.PollIntervalMilliseconds), options.PollIntervalMilliseconds))
+            (nameof(options.PollIntervalMilliseconds), options.PollIntervalMilliseconds),
+            (nameof(options.LeaseSeconds), options.LeaseSeconds))
             .ToList();
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);

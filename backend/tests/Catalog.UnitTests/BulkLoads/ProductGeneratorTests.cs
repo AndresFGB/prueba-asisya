@@ -8,7 +8,7 @@ public class ProductGeneratorTests
     [Fact]
     public void Generate_with_minimum_values_builds_a_server_with_the_lowest_price_and_zeros()
     {
-        var product = Assert.Single(Generator(new MinRandom()).Generate(1, 7, new(10, 20)));
+        var product = Assert.Single(new ProductGenerator().Generate(1, 7, new(10, 20), new MinRandom()));
 
         Assert.Equal(10, product.CategoryId);
         Assert.Equal("Servidor rack 1U 32 GB", product.ProductName);
@@ -24,7 +24,7 @@ public class ProductGeneratorTests
     [Fact]
     public void Generate_with_maximum_values_builds_a_cloud_product_with_the_highest_numbers()
     {
-        var product = Assert.Single(Generator(new MaxRandom()).Generate(1, 7, new(10, 20)));
+        var product = Assert.Single(new ProductGenerator().Generate(1, 7, new(10, 20), new MaxRandom()));
 
         Assert.Equal(20, product.CategoryId);
         Assert.Equal("Respaldo en la nube 1000 GB", product.ProductName);
@@ -40,7 +40,7 @@ public class ProductGeneratorTests
     [Fact]
     public void Generate_returns_the_requested_number_of_products()
     {
-        var products = Generator(new MinRandom()).Generate(5, 3, new(10, 20));
+        var products = new ProductGenerator().Generate(5, 3, new(10, 20), new MinRandom());
 
         Assert.Equal(5, products.Count);
         Assert.All(products, product => Assert.Equal(3, product.BulkLoadId));
@@ -57,8 +57,6 @@ public class ProductGeneratorTests
         Assert.NotEmpty(names);
         Assert.All(names, name => Assert.True(name.Length <= 40, name));
     }
-
-    private static ProductGenerator Generator(IRandomSource random) => new(random);
 
     private sealed class MinRandom : IRandomSource
     {

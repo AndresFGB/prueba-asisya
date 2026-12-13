@@ -176,30 +176,6 @@ public class BulkLoadProcessingTests(PostgresFixture fixture, ITestOutputHelper 
     }
 
     [Fact]
-    public async Task A_failure_on_the_third_batch_leaves_two_confirmed_batches()
-    {
-        await RestartFactoryAsync(
-            ProcessingBatchSize,
-            services => services.AddScoped<IProductGenerator>(provider =>
-                new FailingOnThirdBatchGenerator(
-                    new ProductGenerator(provider.GetRequiredService<IRandomSource>()))));
-
-        var created = await RequestAsync(2_000);
-
-        var observed = await WaitUntilFinishedAsync(
-            _client,
-            created.BulkLoadId,
-            TimeSpan.FromSeconds(60));
-        var last = observed[^1];
-
-        Assert.Equal("Fallida", last.Status);
-        Assert.Equal(2, last.ConfirmedBatches);
-        Assert.Equal(1_000, last.Inserted);
-        Assert.NotNull(last.FinishedAt);
-        Assert.Equal(1_000, await CountProductsAsync(created.BulkLoadId));
-    }
-
-    [Fact]
     public async Task One_hundred_thousand_products_use_the_default_batch()
     {
         await RestartFactoryAsync(5_000);
@@ -411,21 +387,4 @@ public class BulkLoadProcessingTests(PostgresFixture fixture, ITestOutputHelper 
         short MinReorder,
         short MaxReorder,
         long Discontinued);
-}
-
-/// <summary>Genera un nombre inválido en el tercer lote para probar la interrupción (R23NF).</summary>
-internal sealed class FailingOnThirdBatchGenerator(ProductGenerator inner) : IProductGenerator
-{
-    private int _calls;
-
-    public IReadOnlyList<Product> Generate(int count, int bulkLoadId, BulkLoadCategories categories)
-    {
-        var products = inner.Generate(count, bulkLoadId, categories);
-        if (++_calls == 3)
-        {
-            products[0].ProductName = new string('x', 41);
-        }
-
-        return products;
-    }
 }

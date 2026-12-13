@@ -31,6 +31,7 @@ public sealed class BulkLoadWorker(
                 var load = await queue.TryClaimNextAsync(
                     replicaName,
                     clock.GetUtcNow().UtcDateTime,
+                    TimeSpan.FromSeconds(options.Value.LeaseSeconds),
                     stoppingToken);
 
                 if (load is not null)

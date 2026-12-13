@@ -25,6 +25,11 @@ public sealed class BulkLoadResponse
 
     public string? ProcessedBy { get; init; }
 
+    public bool CancelRequested { get; init; }
+
+    /// <summary>Veces que se retomó tras una caída (R46NF).</summary>
+    public int ResumeCount { get; init; }
+
     public int RequestedBy { get; init; }
 
     public DateTime RequestedAt { get; init; }
