@@ -401,8 +401,8 @@ El cálculo de cobertura excluye ensamblados de test y código generado, pero lo
 | R09F (rango de precio) | IT-List-08 (mínimo 100, máximo 500, inclusivos), IT-Inv-03, UT-Cat-05 | **Cubierto** | Ninguno. |
 | R10F (búsqueda por nombre) | IT-List-09 (`serv` en tres grafías), IT-List-10, IT-List-11 (sin 500), IT-List-13, UT-Cat-05 | **Cubierto** | Ninguno. |
 | R36F (orden) | IT-List-12 (orden y una sola vez por producto, 4 filas), IT-List-14, IT-Doc-02, UT-Cat-05, UT-Cat-06 | **Cubierto** | Ninguno. La observación de collation de IT-List-12 aplica. |
-| R02NF (p95 ≤ 300 ms con 50 usuarios y 100.000 productos) | — | **Sin prueba** | El bloque 05 difiere la medición a después del bloque 06 (k6). **No existe ningún script de carga en el repositorio.** |
-| R39NF (búsqueda, orden y última página dentro de la meta) | IT-Schema-05 (índice usado, sin medir tiempo) | **Sin prueba** | Igual que R02NF: la medición de tiempo no existe. La prueba del plan (IT-Schema-05) verifica el índice, no el tiempo. |
+| R02NF (p95 ≤ 300 ms con 50 usuarios y 100.000 productos) | k6 `list-products.js` (manual, fuera de CI) | **Medido después de la auditoría: cumple** | p95 = 169,91 ms, 0 % de errores (sección 8). |
+| R39NF (búsqueda, orden y última página dentro de la meta) | IT-Schema-05 y k6 `list-products.js` | **Medido después de la auditoría: no cumple** | La búsqueda «serv» (470,77 ms) y la última página (446,35 ms) superan los 300 ms (sección 8). |
 | R36NF (caché de categorías y detalle) | IT-Cache-01 a IT-Cache-07, UT-Cat-03, UT-Cat-04, UT-Cat-07 (caché) | **Cubierto** con dos reservas: IT-Cache-02 es débil por el reloj real, y `MemoryCatalogCache` no tiene prueba unitaria del TTL (`MemoryCatalogCache.cs:36`). | El criterio "la segunda consulta no llega a la base" se verifica mediante un texto de log (IT-Cache-01). |
 | R06NF (resistencia a inyección) | IT-List-13 (`' OR 1=1 --` devuelve 0), IT-List-10, IT-List-11, IT-List-14, UT-Cat-05 | **Cubierto** | El criterio del SRS se cumple: 0 resultados. Solo cubre búsqueda y orden; el resto de entradas (formularios y archivos) no tiene inyección de prueba. |
 
@@ -504,3 +504,37 @@ Lista de la sección 6.6. En resumen:
 
 14. R40NF (límite de tasa): no hay implementación ni prueba. Planificar con el bloque correspondiente.
 15. R04I: añadir una prueba de conteo con 100.000 productos cuando exista el bloque 06 (carga masiva) o con un generador de datos directo.
+
+---
+
+## 8. Mediciones de rendimiento con k6 (posteriores a la auditoría)
+
+Esta sección se añadió después de la auditoría. Las secciones 1 a 7 describen el estado auditado; aquí se registra la primera medición de R02NF y R39NF, que allí figuran como pendientes.
+
+### 8.1 Condiciones
+
+| Campo | Valor |
+|---|---|
+| Fecha | 2026-12-12 |
+| Código medido | `main` en `aacfb59` (bloques 01 a 06) |
+| Script | `backend/tests/perf/list-products.js` |
+| Herramienta | k6 v2.4.0 en contenedor (`grafana/k6`) |
+| Carga | 50 usuarios virtuales, 60 s por escenario, sin pausa entre peticiones, escenarios uno tras otro, tamaño de página 20 (S-06) |
+| Datos | 100.000 productos generados con `POST /api/products/bulk-loads/generate`, en SERVIDORES y CLOUD; «serv» coincide con 25.107 |
+| API | Una réplica en Release, en el anfitrión; entorno `Development` (User Secrets) con registros en `Warning`; sin Nginx |
+| Base de datos | PostgreSQL 18.7 en Docker, con `VACUUM ANALYZE` tras la carga |
+| Equipo | 12 CPU lógicas; Docker con 8 GB. k6, API y base comparten el equipo |
+
+El equipo es mayor que el de referencia de S-06 (2 vCPU, 4 GB). Es una sola ejecución.
+
+### 8.2 Resultados
+
+| Requisito | Escenario | Peticiones | Mediana | p95 | p99 | Errores | Resultado |
+|---|---|---|---|---|---|---|---|
+| R02NF | Listado, primera página | 34.450 | 73,59 ms | **169,91 ms** | 231,52 ms | 0 % | Cumple |
+| R39NF | Búsqueda «serv» | 11.809 | 237,30 ms | **470,77 ms** | 576,06 ms | 0 % | **No cumple** (+170,77 ms) |
+| R39NF | Orden por nombre | 27.321 | 99,64 ms | **208,39 ms** | 270,44 ms | 0 % | Cumple |
+| R39NF | Orden por precio | 36.097 | 72,33 ms | **170,50 ms** | 228,29 ms | 0 % | Cumple |
+| R39NF | Última página (5.000) | 11.802 | 241,49 ms | **446,35 ms** | 552,59 ms | 0 % | **No cumple** (+146,35 ms) |
+
+**Conclusión:** R02NF cumple. R39NF no cumple en dos de sus cuatro casos. No se corrigió nada.

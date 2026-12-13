@@ -43,6 +43,16 @@ Todos los comandos de .NET se ejecutan desde `backend/`.
 - R39NF: repetir el escenario de R02NF buscando «serv», ordenando por nombre, ordenando por precio y pidiendo la última página; p95 ≤ 300 ms en cada caso. Si la última página no cumple, probar los índices compuestos de D4.
 - Guardar el script de k6 y sus resultados en el repositorio para el README (bloque 10).
 
+**Resultados (2026-12-12, k6 v2.4.0, 50 usuarios virtuales, 60 s por escenario, 100.000 productos generados por la carga masiva, 0 % de errores en todos).** Script: `backend/tests/perf/list-products.js`; condiciones en la sección 8 de `docs/VERIFICACION_PRUEBAS.md`.
+
+| Requisito | Escenario | p95 | Meta | Resultado |
+|---|---|---|---|---|
+| R02NF | Listado, primera página | 169,91 ms | ≤ 300 ms | Cumple |
+| R39NF | Búsqueda «serv» | 470,77 ms | ≤ 300 ms | **No cumple** (+170,77 ms) |
+| R39NF | Orden por nombre | 208,39 ms | ≤ 300 ms | Cumple |
+| R39NF | Orden por precio | 170,50 ms | ≤ 300 ms | Cumple |
+| R39NF | Última página (5.000) | 446,35 ms | ≤ 300 ms | **No cumple** (+146,35 ms) |
+
 ## Workflow follow-up
 
 - Verificar el cambio con `/openspec-verify-change` y archivarlo con `/openspec-archive-change` tras la revisión.
