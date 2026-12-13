@@ -30,6 +30,9 @@ public sealed class ProductListQuery : IValidatableObject
     /// <summary>Sin filtro por defecto; una categoría inexistente devuelve lista vacía (R08F).</summary>
     public int? CategoryId { get; set; }
 
+    /// <summary>Sin filtro por defecto; un proveedor inexistente devuelve lista vacía (R58F).</summary>
+    public int? SupplierId { get; set; }
+
     [Range(typeof(decimal), "0", MaxPriceLimit, ParseLimitsInInvariantCulture = true)]
     public decimal? MinPrice { get; set; }
 

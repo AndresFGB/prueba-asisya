@@ -11,6 +11,7 @@ const existing = {
     productName: 'Rack 42U',
     categoryId: 2,
     categoryName: 'CLOUD',
+    supplierId: 3,
     quantityPerUnit: '1 unidad',
     unitPrice: 100.5,
     unitsInStock: 4,
@@ -88,6 +89,7 @@ describe('ProductFormPage', () => {
         expect(JSON.parse(put.data)).toEqual({
             productName: 'Rack 42U',
             categoryId: 2,
+            supplierId: 3,
             quantityPerUnit: '1 unidad',
             unitPrice: 100.5,
             unitsInStock: 9,

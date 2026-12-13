@@ -2,6 +2,7 @@ using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Application.Products;
+using Catalog.Application.Suppliers;
 using Catalog.Domain.Entities;
 using Moq;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
@@ -15,6 +16,7 @@ public class ProductServiceTests
 
     private readonly Mock<IProductRepository> _products = new(MockBehavior.Strict);
     private readonly Mock<ICategoryRepository> _categories = new(MockBehavior.Strict);
+    private readonly Mock<ISupplierRepository> _suppliers = new(MockBehavior.Strict);
     private readonly Mock<ICatalogCache> _cache = new(MockBehavior.Strict);
 
     public ProductServiceTests()
@@ -23,6 +25,10 @@ public class ProductServiceTests
             .ReturnsAsync(Cloud);
         _categories.Setup(repository => repository.FindByIdAsync(99, CancellationToken.None))
             .ReturnsAsync((Category?)null);
+        _suppliers.Setup(repository => repository.FindByIdAsync(3, CancellationToken.None))
+            .ReturnsAsync(new Supplier { SupplierId = 3, CompanyName = "Andes Tec" });
+        _suppliers.Setup(repository => repository.FindByIdAsync(88, CancellationToken.None))
+            .ReturnsAsync((Supplier?)null);
     }
 
     [Fact]
@@ -37,11 +43,12 @@ public class ProductServiceTests
             })
             .Returns(Task.CompletedTask);
 
-        var response = await Service().CreateAsync(
+        var result = await Service().CreateAsync(
             new ProductRequest { ProductName = " VM ", CategoryId = Cloud.CategoryId },
             CancellationToken.None);
 
-        Assert.NotNull(response);
+        Assert.Equal(ProductWriteStatus.Saved, result.Status);
+        var response = result.Product!;
         Assert.NotNull(saved);
         Assert.Null(saved.Category);
         Assert.Equal(5, response.ProductId);
@@ -59,11 +66,35 @@ public class ProductServiceTests
     [Fact]
     public async Task Create_with_unknown_category_saves_nothing()
     {
-        var response = await Service().CreateAsync(
+        var result = await Service().CreateAsync(
             new ProductRequest { ProductName = "VM", CategoryId = 99 },
             CancellationToken.None);
 
-        Assert.Null(response);
+        Assert.Equal(ProductWriteStatus.CategoryNotFound, result.Status);
+        _products.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Create_keeps_an_existing_supplier()
+    {
+        _products.Setup(repository => repository.AddAsync(It.IsAny<Product>(), CancellationToken.None))
+            .Returns(Task.CompletedTask);
+
+        var result = await Service().CreateAsync(
+            new ProductRequest { ProductName = "VM", CategoryId = Cloud.CategoryId, SupplierId = 3 },
+            CancellationToken.None);
+
+        Assert.Equal(3, result.Product!.SupplierId);
+    }
+
+    [Fact]
+    public async Task Create_with_unknown_supplier_saves_nothing()
+    {
+        var result = await Service().CreateAsync(
+            new ProductRequest { ProductName = "VM", CategoryId = Cloud.CategoryId, SupplierId = 88 },
+            CancellationToken.None);
+
+        Assert.Equal(ProductWriteStatus.SupplierNotFound, result.Status);
         _products.VerifyNoOtherCalls();
     }
 
@@ -131,7 +162,7 @@ public class ProductServiceTests
     }
 
     [Fact]
-    public async Task Update_replaces_the_editable_fields_and_keeps_the_supplier()
+    public async Task Update_replaces_the_editable_fields_including_the_supplier()
     {
         var product = Existing();
         _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
@@ -148,11 +179,12 @@ public class ProductServiceTests
             UnitsOnOrder = 2,
             ReorderLevel = 3,
             Discontinued = true,
+            SupplierId = 3,
         };
 
         var result = await Service().UpdateAsync(5, request, CancellationToken.None);
 
-        Assert.Equal(ProductUpdateStatus.Updated, result.Status);
+        Assert.Equal(ProductWriteStatus.Saved, result.Status);
         var response = result.Product!;
         Assert.Equal((5, 3), (response.ProductId, response.SupplierId));
         Assert.Equal(("Nuevo", "1 mes"), (response.ProductName, response.QuantityPerUnit));
@@ -165,12 +197,12 @@ public class ProductServiceTests
     }
 
     [Theory]
-    [InlineData(false, 2, ProductUpdateStatus.ProductNotFound)]
-    [InlineData(true, 99, ProductUpdateStatus.CategoryNotFound)]
+    [InlineData(false, 2, ProductWriteStatus.ProductNotFound)]
+    [InlineData(true, 99, ProductWriteStatus.CategoryNotFound)]
     public async Task Update_saves_nothing_when_product_or_category_is_missing(
         bool productExists,
         int categoryId,
-        ProductUpdateStatus expected)
+        ProductWriteStatus expected)
     {
         var product = Existing();
         _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
@@ -190,6 +222,39 @@ public class ProductServiceTests
     }
 
     [Fact]
+    public async Task Update_without_supplier_clears_it()
+    {
+        var product = Existing();
+        _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
+            .ReturnsAsync(product);
+        _products.Setup(repository => repository.TrySaveAsync(product, CancellationToken.None)).ReturnsAsync(true);
+        _cache.Setup(cache => cache.Remove("product:5"));
+
+        await Service().UpdateAsync(
+            5,
+            new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId },
+            CancellationToken.None);
+
+        Assert.Null(product.SupplierId);
+    }
+
+    [Fact]
+    public async Task Update_with_unknown_supplier_saves_nothing()
+    {
+        var product = Existing();
+        _products.Setup(repository => repository.FindForUpdateAsync(5, CancellationToken.None))
+            .ReturnsAsync(product);
+
+        var result = await Service().UpdateAsync(
+            5,
+            new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId, SupplierId = 88 },
+            CancellationToken.None);
+
+        Assert.Equal(ProductWriteStatus.SupplierNotFound, result.Status);
+        Assert.Equal(("VM", (int?)3), (product.ProductName, product.SupplierId));
+    }
+
+    [Fact]
     public async Task Update_answers_not_found_when_the_product_is_deleted_meanwhile()
     {
         var product = Existing();
@@ -202,7 +267,7 @@ public class ProductServiceTests
             new ProductRequest { ProductName = "Nuevo", CategoryId = Cloud.CategoryId },
             CancellationToken.None);
 
-        Assert.Equal(ProductUpdateStatus.ProductNotFound, result.Status);
+        Assert.Equal(ProductWriteStatus.ProductNotFound, result.Status);
         _cache.Verify(cache => cache.Remove(It.IsAny<string>()), Times.Never);
     }
 
@@ -239,6 +304,7 @@ public class ProductServiceTests
         new(
             _products.Object,
             _categories.Object,
+            _suppliers.Object,
             _cache.Object,
             OptionsFactory.Create(new PaginationOptions()));
 

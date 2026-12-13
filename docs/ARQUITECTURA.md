@@ -99,13 +99,33 @@ Reglas de la vista:
 
 ### 4.3 Vista de información (PV-03)
 
-Tablas de la entrega 1. El resto del modelo (clientes, empleados, transportadoras, órdenes y su detalle, auditoría y errores de carga) está especificado para la fase 2 (SRS, sección de modelo de dominio).
+Tablas de la entrega 1 y, desde el bloque 11 de la fase 2, clientes, empleados y transportadoras. El resto del modelo (órdenes y su detalle, auditoría y errores de carga) está especificado para la fase 2 (SRS, sección de modelo de dominio).
 
 ```mermaid
 erDiagram
     CATEGORIES ||--o{ PRODUCTS : clasifica
     SUPPLIERS |o--o{ PRODUCTS : surte
     USERS ||--o{ BULK_LOADS : solicita
+    EMPLOYEES |o--o{ EMPLOYEES : "reporta a"
+    CUSTOMERS {
+        int CustomerId PK
+        string CompanyName "I2, hasta 40"
+        string City "I1"
+        string PostalCode "I3"
+        string Region "I4"
+    }
+    EMPLOYEES {
+        int EmployeeId PK
+        string LastName "I1, hasta 20"
+        string FirstName "hasta 10"
+        string PostalCode "I2"
+        int ReportsTo FK "opcional"
+    }
+    SHIPPERS {
+        int ShipperId PK
+        string CompanyName "hasta 40"
+        string Phone "opcional"
+    }
     BULK_LOADS |o--o{ PRODUCTS : crea
     CATEGORIES {
         int CategoryId PK

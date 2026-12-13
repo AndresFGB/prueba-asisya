@@ -16,11 +16,14 @@ public class ProductsController(ProductService products) : ControllerBase
         ProductRequest request,
         CancellationToken cancellationToken)
     {
-        var product = await products.CreateAsync(request, cancellationToken);
+        var result = await products.CreateAsync(request, cancellationToken);
 
-        return product is null
-            ? CategoryNotFound()
-            : CreatedAtAction(nameof(Get), new { id = product.ProductId }, product);
+        return result.Status switch
+        {
+            ProductWriteStatus.CategoryNotFound => CategoryNotFound(),
+            ProductWriteStatus.SupplierNotFound => SupplierNotFound(),
+            _ => CreatedAtAction(nameof(Get), new { id = result.Product!.ProductId }, result.Product),
+        };
     }
 
     /// <summary>Listado paginado con filtros, búsqueda y orden (R07F–R10F, R36F).</summary>
@@ -72,8 +75,9 @@ public class ProductsController(ProductService products) : ControllerBase
 
         return result.Status switch
         {
-            ProductUpdateStatus.ProductNotFound => ProductNotFound(),
-            ProductUpdateStatus.CategoryNotFound => CategoryNotFound(),
+            ProductWriteStatus.ProductNotFound => ProductNotFound(),
+            ProductWriteStatus.CategoryNotFound => CategoryNotFound(),
+            ProductWriteStatus.SupplierNotFound => SupplierNotFound(),
             _ => result.Product!,
         };
     }
@@ -88,6 +92,12 @@ public class ProductsController(ProductService products) : ControllerBase
 
     private ObjectResult ProductNotFound() =>
         Problem(statusCode: StatusCodes.Status404NotFound, title: "El producto no existe.");
+
+    private ActionResult SupplierNotFound()
+    {
+        ModelState.AddModelError(nameof(ProductRequest.SupplierId), "El proveedor indicado no existe.");
+        return ValidationProblem(ModelState);
+    }
 
     private ActionResult CategoryNotFound()
     {

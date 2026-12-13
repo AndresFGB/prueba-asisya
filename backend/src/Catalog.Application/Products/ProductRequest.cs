@@ -3,10 +3,7 @@ using Catalog.Application.Validation;
 
 namespace Catalog.Application.Products;
 
-/// <summary>
-/// Cuerpo de <c>POST /products</c> y <c>PUT /products/{id}</c> (R04F, R12F). El proveedor no se
-/// acepta en la entrega 1 (ED-01).
-/// </summary>
+/// <summary>Cuerpo de <c>POST /products</c> y <c>PUT /products/{id}</c> (R04F, R12F, R57F).</summary>
 public sealed class ProductRequest
 {
     public const int NameMaxLength = 40;
@@ -24,6 +21,9 @@ public sealed class ProductRequest
     /// <summary>Obligatoria en la API (S-15). Es anulable para distinguir la omisión.</summary>
     [Required]
     public int? CategoryId { get; set; }
+
+    /// <summary>Opcional; si llega, el proveedor debe existir (R57F).</summary>
+    public int? SupplierId { get; set; }
 
     [StringLength(QuantityPerUnitMaxLength)]
     [NoNullCharacter]

@@ -11,6 +11,7 @@ describe('productSchema', () => {
         expect(productSchema.parse({ ...valid, unitPrice: '10,50', unitsInStock: '3' })).toEqual({
             productName: 'Rack',
             categoryId: 2,
+            supplierId: null,
             quantityPerUnit: null,
             unitPrice: 10.5,
             unitsInStock: 3,

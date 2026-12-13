@@ -14,6 +14,13 @@ public class SchemaIndexesTests(PostgresFixture fixture)
     private static readonly (string Table, string Column, bool Unique)[] ExpectedBTree =
     [
         ("Categories", "CategoryName", true),
+        ("Customers", "City", false),
+        ("Customers", "CompanyName", false),
+        ("Customers", "PostalCode", false),
+        ("Customers", "Region", false),
+        ("Employees", "LastName", false),
+        ("Employees", "PostalCode", false),
+        ("Employees", "ReportsTo", false),
         ("Products", "BulkLoadId", false),
         ("Products", "CategoryId", false),
         ("Products", "ProductName", false),
@@ -38,7 +45,7 @@ public class SchemaIndexesTests(PostgresFixture fixture)
             WHERE n.nspname = 'public'
               AND NOT ix.indisprimary
               AND am.amname = 'btree'
-              AND t.relname IN ('Products', 'Categories', 'Suppliers', 'Users')
+              AND t.relname IN ('Products', 'Categories', 'Suppliers', 'Users', 'Customers', 'Employees')
             """;
 
         await using var connection = await fixture.OpenConnectionAsync();

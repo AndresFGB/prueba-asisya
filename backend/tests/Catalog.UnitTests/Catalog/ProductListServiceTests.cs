@@ -2,6 +2,7 @@ using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
 using Catalog.Application.Products;
+using Catalog.Application.Suppliers;
 using Catalog.Domain.Entities;
 using Moq;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
@@ -15,6 +16,7 @@ public class ProductListServiceTests
 
     private readonly Mock<IProductRepository> _products = new(MockBehavior.Strict);
     private readonly Mock<ICategoryRepository> _categories = new(MockBehavior.Strict);
+    private readonly Mock<ISupplierRepository> _suppliers = new(MockBehavior.Strict);
 
     [Fact]
     public async Task Page_size_above_the_configured_maximum_is_a_validation_error()
@@ -108,6 +110,7 @@ public class ProductListServiceTests
         new(
             _products.Object,
             _categories.Object,
+            _suppliers.Object,
             new Mock<ICatalogCache>(MockBehavior.Strict).Object,
             OptionsFactory.Create(new PaginationOptions { MaxPageSize = maxPageSize }));
 }

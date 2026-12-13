@@ -3,6 +3,7 @@ import { http } from './http';
 export interface ProductInput {
     productName: string;
     categoryId: number;
+    supplierId: number | null;
     quantityPerUnit: string | null;
     unitPrice: number | null;
     unitsInStock: number | null;
@@ -16,6 +17,7 @@ export interface Product {
     productName: string;
     categoryId: number | null;
     categoryName: string | null;
+    supplierId: number | null;
     categoryPicture: string | null;
     quantityPerUnit: string | null;
     unitPrice: number | null;

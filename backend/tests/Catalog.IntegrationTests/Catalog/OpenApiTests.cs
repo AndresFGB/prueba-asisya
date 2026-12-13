@@ -18,6 +18,14 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
     [InlineData("get", "/products/{id}", false, "200,400,404")]
     [InlineData("put", "/products/{id}", true, "200,400,401,404")]
     [InlineData("delete", "/products/{id}", true, "204,400,401,404")]
+    [InlineData("post", "/suppliers", true, "201,400,401")]
+    [InlineData("get", "/suppliers", true, "200,400,401")]
+    [InlineData("put", "/suppliers/{id}", true, "200,400,401,404")]
+    [InlineData("post", "/customers", true, "201,400,401")]
+    [InlineData("get", "/customers", true, "200,400,401")]
+    [InlineData("put", "/customers/{id}", true, "200,400,401,404")]
+    [InlineData("get", "/employees", true, "200,401")]
+    [InlineData("get", "/shippers", true, "200,401")]
     [InlineData("get", "/health", false, "200,503")]
     [InlineData("post", "/auth/login", false, "200,400,401")]
     [InlineData("post", "/products/bulk-loads/generate", true, "202,400,401,409")]
@@ -57,7 +65,7 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
             .ToDictionary(parameter => parameter.GetProperty("name").GetString()!);
 
         Assert.Equal(
-            new[] { "categoryId", "maxPrice", "minPrice", "page", "pageSize", "search", "sortBy", "sortDirection" }
+            new[] { "categoryId", "maxPrice", "minPrice", "page", "pageSize", "search", "sortBy", "sortDirection", "supplierId" }
                 .OrderBy(name => name, StringComparer.Ordinal),
             parameters.Keys.OrderBy(name => name, StringComparer.Ordinal));
         Assert.All(parameters.Values, parameter => Assert.Equal("query", parameter.GetProperty("in").GetString()));
@@ -65,7 +73,7 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         Assert.Equal(1, parameters["page"].GetProperty("schema").GetProperty("default").GetInt32());
         Assert.Equal(20, parameters["pageSize"].GetProperty("schema").GetProperty("default").GetInt32());
         Assert.Equal("asc", parameters["sortDirection"].GetProperty("schema").GetProperty("default").GetString());
-        foreach (var optional in new[] { "categoryId", "minPrice", "maxPrice", "search", "sortBy" })
+        foreach (var optional in new[] { "categoryId", "supplierId", "minPrice", "maxPrice", "search", "sortBy" })
         {
             Assert.False(parameters[optional].GetProperty("schema").TryGetProperty("default", out _));
         }
@@ -73,6 +81,7 @@ public class OpenApiTests(PostgresFixture fixture) : CatalogApiTest(fixture)
         Assert.Equal("integer", TypeOf(parameters["page"]));
         Assert.Equal("integer", TypeOf(parameters["pageSize"]));
         Assert.Equal("integer", TypeOf(parameters["categoryId"]));
+        Assert.Equal("integer", TypeOf(parameters["supplierId"]));
         Assert.Equal("number", TypeOf(parameters["minPrice"]));
         Assert.Equal("number", TypeOf(parameters["maxPrice"]));
         Assert.Equal("string", TypeOf(parameters["search"]));

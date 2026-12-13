@@ -39,6 +39,8 @@ export const productSchema = z.object({
         .min(1, 'El nombre es obligatorio.')
         .max(40, 'Máximo 40 caracteres.'),
     categoryId: z.string().min(1, 'La categoría es obligatoria.').transform(Number),
+    // Sin campo visible: se devuelve al guardar para no borrar el proveedor (R57F).
+    supplierId: z.string().transform((value) => (value ? Number(value) : null)),
     quantityPerUnit: z
         .string()
         .trim()
@@ -59,6 +61,7 @@ export function toFormValues(product?: Product): ProductForm {
     return {
         productName: product?.productName ?? '',
         categoryId: text(product?.categoryId),
+        supplierId: text(product?.supplierId),
         quantityPerUnit: text(product?.quantityPerUnit),
         unitPrice: text(product?.unitPrice),
         unitsInStock: text(product?.unitsInStock),

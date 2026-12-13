@@ -10,6 +10,7 @@ public sealed record ProductListFilter(
     int Offset,
     int PageSize,
     int? CategoryId,
+    int? SupplierId,
     decimal? MinPrice,
     decimal? MaxPrice,
     string? Search,

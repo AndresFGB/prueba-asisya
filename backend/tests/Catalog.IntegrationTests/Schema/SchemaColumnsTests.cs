@@ -4,7 +4,7 @@ using Npgsql;
 namespace Catalog.IntegrationTests.Schema;
 
 /// <summary>
-/// Columnas de ED-01, ED-02, ED-03 y ED-07 tras las migraciones (R01I, R02I, R06I, R11I; S-19).
+/// Columnas de ED-01 a ED-03 y ED-07 a ED-10 tras las migraciones (R01I, R02I, R06I, R11I; S-19).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class SchemaColumnsTests(PostgresFixture fixture)
@@ -57,6 +57,46 @@ public class SchemaColumnsTests(PostgresFixture fixture)
             new("Phone", "character varying", 24),
             new("Fax", "character varying", 24),
             new("HomePage", "text"),
+        ],
+        ["Customers"] =
+        [
+            new("CustomerId", "integer", Nullable: false, IsIdentity: true),
+            new("CompanyName", "character varying", 40, Nullable: false),
+            new("ContactName", "character varying", 30),
+            new("ContactTitle", "character varying", 30),
+            new("Address", "character varying", 60),
+            new("City", "character varying", 15),
+            new("Region", "character varying", 15),
+            new("PostalCode", "character varying", 10),
+            new("Country", "character varying", 15),
+            new("Phone", "character varying", 24),
+            new("Fax", "character varying", 24),
+        ],
+        ["Employees"] =
+        [
+            new("EmployeeId", "integer", Nullable: false, IsIdentity: true),
+            new("LastName", "character varying", 20, Nullable: false),
+            new("FirstName", "character varying", 10, Nullable: false),
+            new("Title", "character varying", 30),
+            new("TitleOfCourtesy", "character varying", 25),
+            new("BirthDate", "date"),
+            new("HireDate", "date"),
+            new("Address", "character varying", 60),
+            new("City", "character varying", 15),
+            new("Region", "character varying", 15),
+            new("PostalCode", "character varying", 10),
+            new("Country", "character varying", 15),
+            new("HomePhone", "character varying", 24),
+            new("Extension", "character varying", 4),
+            new("Photo", "character varying", 500),
+            new("Notes", "text"),
+            new("ReportsTo", "integer"),
+        ],
+        ["Shippers"] =
+        [
+            new("ShipperId", "integer", Nullable: false, IsIdentity: true),
+            new("CompanyName", "character varying", 40, Nullable: false),
+            new("Phone", "character varying", 24),
         ],
         ["Users"] =
         [

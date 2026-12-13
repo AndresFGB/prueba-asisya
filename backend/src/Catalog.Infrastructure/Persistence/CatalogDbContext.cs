@@ -11,6 +11,12 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<Shipper> Shippers => Set<Shipper>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<BulkLoad> BulkLoads => Set<BulkLoad>();

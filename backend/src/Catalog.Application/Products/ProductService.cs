@@ -1,6 +1,7 @@
 using Catalog.Application.Caching;
 using Catalog.Application.Categories;
 using Catalog.Application.Options;
+using Catalog.Application.Suppliers;
 using Microsoft.Extensions.Options;
 
 namespace Catalog.Application.Products;
@@ -9,23 +10,29 @@ namespace Catalog.Application.Products;
 public sealed class ProductService(
     IProductRepository products,
     ICategoryRepository categories,
+    ISupplierRepository suppliers,
     ICatalogCache cache,
     IOptions<PaginationOptions> pagination)
 {
-    /// <summary>Devuelve el producto creado, o null si la categoría no existe.</summary>
-    public async Task<ProductResponse?> CreateAsync(ProductRequest request, CancellationToken cancellationToken)
+    /// <summary>No guarda nada si la categoría o el proveedor no existen.</summary>
+    public async Task<ProductWriteResult> CreateAsync(ProductRequest request, CancellationToken cancellationToken)
     {
         // CategoryId llega validado como obligatorio; la existencia se comprueba aquí (diseño D3).
         var category = await categories.FindByIdAsync(request.CategoryId!.Value, cancellationToken);
         if (category is null)
         {
-            return null;
+            return new(ProductWriteStatus.CategoryNotFound);
+        }
+
+        if (await SupplierIsMissingAsync(request.SupplierId, cancellationToken))
+        {
+            return new(ProductWriteStatus.SupplierNotFound);
         }
 
         var product = request.ToProduct();
         await products.AddAsync(product, cancellationToken);
 
-        return product.ToResponse(category);
+        return new(ProductWriteStatus.Saved, product.ToResponse(category));
     }
 
     /// <summary>
@@ -60,6 +67,7 @@ public sealed class ProductService(
                 (int)offset,
                 query.PageSize,
                 query.CategoryId,
+                query.SupplierId,
                 query.MinPrice,
                 query.MaxPrice,
                 NormalizeSearch(query.Search),
@@ -96,7 +104,7 @@ public sealed class ProductService(
         return response;
     }
 
-    public async Task<ProductUpdateResult> UpdateAsync(
+    public async Task<ProductWriteResult> UpdateAsync(
         int productId,
         ProductRequest request,
         CancellationToken cancellationToken)
@@ -104,25 +112,30 @@ public sealed class ProductService(
         var product = await products.FindForUpdateAsync(productId, cancellationToken);
         if (product is null)
         {
-            return new(ProductUpdateStatus.ProductNotFound);
+            return new(ProductWriteStatus.ProductNotFound);
         }
 
         var category = await categories.FindByIdAsync(request.CategoryId!.Value, cancellationToken);
         if (category is null)
         {
-            return new(ProductUpdateStatus.CategoryNotFound);
+            return new(ProductWriteStatus.CategoryNotFound);
+        }
+
+        if (await SupplierIsMissingAsync(request.SupplierId, cancellationToken))
+        {
+            return new(ProductWriteStatus.SupplierNotFound);
         }
 
         request.ApplyTo(product);
 
         if (!await products.TrySaveAsync(product, cancellationToken))
         {
-            return new(ProductUpdateStatus.ProductNotFound);
+            return new(ProductWriteStatus.ProductNotFound);
         }
 
         cache.Remove(CatalogCacheKeys.Product(productId));
 
-        return new(ProductUpdateStatus.Updated, product.ToResponse(category));
+        return new(ProductWriteStatus.Saved, product.ToResponse(category));
     }
 
     public async Task<bool> DeleteAsync(int productId, CancellationToken cancellationToken)
@@ -135,6 +148,9 @@ public sealed class ProductService(
         cache.Remove(CatalogCacheKeys.Product(productId));
         return true;
     }
+
+    private async Task<bool> SupplierIsMissingAsync(int? supplierId, CancellationToken cancellationToken) =>
+        supplierId is { } id && await suppliers.FindByIdAsync(id, cancellationToken) is null;
 
     private static string? NormalizeSearch(string? search) =>
         string.IsNullOrWhiteSpace(search) ? null : search.Trim();

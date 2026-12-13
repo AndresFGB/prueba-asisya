@@ -13,12 +13,13 @@ public static class ProductMappings
 
     /// <summary>
     /// Copia los campos editables; los números omitidos toman 0 y el indicador, falso (R04F).
-    /// No toca el identificador ni el proveedor.
+    /// No toca el identificador. Sin proveedor, queda vacío (R57F).
     /// </summary>
     public static void ApplyTo(this ProductRequest request, Product product)
     {
         product.ProductName = request.ProductName.Trim();
         product.CategoryId = request.CategoryId;
+        product.SupplierId = request.SupplierId;
         product.QuantityPerUnit = request.QuantityPerUnit;
         product.UnitPrice = request.UnitPrice ?? 0m;
         product.UnitsInStock = request.UnitsInStock ?? 0;

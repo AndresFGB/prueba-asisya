@@ -19,6 +19,11 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
             query = query.Where(product => product.CategoryId == categoryId);
         }
 
+        if (filter.SupplierId is { } supplierId)
+        {
+            query = query.Where(product => product.SupplierId == supplierId);
+        }
+
         // Un producto sin precio no cumple un filtro de precio: NULL >= x no es verdadero (R09F).
         if (filter.MinPrice is { } minPrice)
         {
@@ -32,9 +37,8 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
 
         if (filter.Search is { } search)
         {
-            // El texto se escapa para que \ % y _ sean literales (R06NF, diseño D3).
-            var pattern = $"%{EscapeLike(search)}%";
-            query = query.Where(product => EF.Functions.ILike(product.ProductName, pattern, "\\"));
+            var pattern = LikePatterns.Contains(search);
+            query = query.Where(product => EF.Functions.ILike(product.ProductName, pattern, LikePatterns.Escape));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -93,10 +97,4 @@ public class ProductRepository(CatalogDbContext context) : IProductRepository
         await context.Products
             .Where(product => product.ProductId == productId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
-
-    private static string EscapeLike(string value) =>
-        value
-            .Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal);
 }
