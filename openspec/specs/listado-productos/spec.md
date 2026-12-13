@@ -7,7 +7,7 @@ Permite consultar el catálogo de productos por páginas, con filtros por catego
 ## Requirements
 
 ### Requirement: Contrato de parámetros de GET /products (SRS 0.6)
-Los nombres, tipos y valores por defecto de los parámetros de `GET /products` SHALL ser los del contrato de docs/SRS.md: `page`, `pageSize`, `categoryId`, `minPrice`, `maxPrice`, `search`, `sortBy` (`name` o `price`) y `sortDirection` (`asc` o `desc`). La respuesta SHALL tener `items`, `page`, `pageSize`, `totalCount` y `totalPages`. Cambiar un nombre es un cambio de contrato.
+Los nombres, tipos y valores por defecto de los parámetros de `GET /products` SHALL ser los del contrato de docs/SRS.md: `page`, `pageSize`, `categoryId`, `minPrice`, `maxPrice`, `search`, `sortBy` (`name` o `price`) y `sortDirection` (`asc` o `desc`), más `supplierId` (R58F). La respuesta SHALL tener `items`, `page`, `pageSize`, `totalCount` y `totalPages`. Cambiar un nombre es un cambio de contrato.
 
 #### Scenario: Nombres en la especificación OpenAPI
 - **WHEN** se consulta la especificación OpenAPI
@@ -153,3 +153,10 @@ La búsqueda por nombre, el orden por nombre y por precio y la última página d
 - **GIVEN** 100.000 productos cargados
 - **WHEN** se repite el escenario de R02NF buscando «serv», ordenando por nombre, ordenando por precio y pidiendo la última página
 - **THEN** en cada caso el p95 es menor o igual a 300 ms
+
+### Requirement: Filtro por proveedor (R58F)
+`GET /products` SHALL filtrar por `supplierId`, combinable con los demás filtros.
+
+#### Scenario: Proveedor con productos
+- **WHEN** se filtra por un proveedor
+- **THEN** todos los productos devueltos pertenecen a ese proveedor

@@ -42,3 +42,10 @@ La SPA SHALL ofrecer un formulario de edición que cargue los datos actuales del
 #### Scenario: Datos inválidos
 - **WHEN** el administrador deja un campo inválido
 - **THEN** no se envía la solicitud y el mensaje aparece junto al campo
+
+### Requirement: La edición conserva el proveedor (R57F)
+La SPA SHALL enviar al guardar un producto el proveedor que ya tenía.
+
+#### Scenario: Editar un producto con proveedor
+- **WHEN** se edita y guarda un producto que tiene proveedor
+- **THEN** el producto conserva el mismo proveedor
