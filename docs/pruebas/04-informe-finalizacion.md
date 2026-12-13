@@ -69,7 +69,7 @@ Es una sola ejecución en un equipo mayor que el de referencia de S-06, comparti
 |---|---|---|
 | El primer `docker compose up` desde cero falló | El equipo no resolvió el DNS de los registros de imágenes | Se repitió y levantó |
 | `dotnet ef database update`, tal como lo indicaba el README anterior, fallaba en un clon limpio | Faltaba restaurar los paquetes | El README usa `dotnet run … -- migrate` |
-| El motor de Docker se detuvo al final de la sesión | Causa no determinada | Las pruebas que lo necesitan ya habían terminado; quedaron sin borrar los contenedores de prueba |
+| El motor de Docker se detuvo al final de la sesión | Docker Desktop recibió la orden de salir (`POST /app/quit` en su registro); no se sabe quién la envió | Las pruebas que lo necesitan ya habían terminado; quedaron sin borrar los contenedores de prueba |
 | La ráfaga del límite de tasa no recibió ningún 429 | Defecto de la prueba: 200 procesos `curl` tardaban unos 8 s y no superaban el ritmo permitido | Se usa un solo `curl` en paralelo |
 
 ## 4.6 Pendientes
