@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 1.5  
+**Versión del documento:** 1.6  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -27,6 +27,7 @@
 | 1.3 | 13/12/2026 | Control de las cargas: contrato de listar, cancelar, reintentar y deshacer; estados Parcial, Cancelada y Deshecha; un lote fallido ya no detiene la carga; ED-05 guarda los lotes confirmados (DoneBatches) y la auditoría suma la acción Reanudar. |
 | 1.4 | 13/12/2026 | Contrato del CSV de importación y exportación: campo `file`, columnas, formato, errores por línea y tope de 100 MB (R34F, R35F). |
 | 1.5 | 13/12/2026 | Los productos generados tienen precios en pesos colombianos: de 100.000 a 99.999.999, sin centavos (antes de 1,00 a 10.000,00). |
+| 1.6 | 13/12/2026 | Datos de ejemplo de clientes y proveedores (S-25); la SPA muestra el máximo por carga (R46F), la foto de la categoría al editar (R20F) y los precios en pesos sin centavos (R18F). |
 
 ## 1. Introducción
 
@@ -530,6 +531,7 @@ stateDiagram-v2
 | S-22 | CustomerID es un entero generado por la base de datos, no el código de 5 letras del Northwind original (por ejemplo, ALFKI). | El modelo del enunciado no define tipos. Una llave generada no obliga a inventar un código único al crear el cliente, no cambia si cambia el nombre de la empresa y es consistente con las demás llaves. | Se cambia a código de 5 caracteres, validando que sea único (409 si se repite). |
 | S-23 | CustomerID y EmployeeID son obligatorios en la API al crear una orden; en la base de datos son opcionales, como en el modelo. ShipVia se asigna al despachar. | Toda venta registrada tiene comprador y vendedor. | Se vuelven opcionales en la API. |
 | S-24 | Se agrega Status a Orders (Pendiente, Despachada, Cancelada), que el modelo no tiene. | Sin estado no se puede cancelar una orden ni impedir despachar una cancelada. | Se deriva el estado de ShippedDate y se elimina la cancelación. |
+| S-25 | Al arrancar con Docker Compose se cargan unos pocos clientes y proveedores ficticios, solo si esas tablas están vacías. | Permite registrar órdenes sin crear antes los datos maestros. | Se quita `Database__SeedSampleData` y las tablas empiezan vacías. |
 
 ### 2.8 Dependencias
 
@@ -783,7 +785,7 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 
 - **Tipo:** Funcional · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** SPA
 - **Origen:** Enunciado, Frontend; mensaje de la evaluación · **Objetivo(s):** OBJ-05 · **Historias:** HU-05 · **Versión:** 0.2 (11/12/2026)
-- **Descripción:** La SPA debe mostrar el listado paginado de productos y permitir aplicar la búsqueda, los filtros de categoría y rango de precio y el ordenamiento.
+- **Descripción:** La SPA debe mostrar el listado paginado de productos y permitir aplicar la búsqueda, los filtros de categoría y rango de precio y el ordenamiento. Los precios se muestran en pesos colombianos, con separador de miles y sin centavos; el valor guardado no cambia.
 - **Razón:** La prueba exige una página de listado de productos (frontend) y la evaluación indica listado con filtros.
 - **Criterio de aceptación:** Cambiar la búsqueda, un filtro o el orden actualiza la tabla con los resultados que devuelve la API, y la paginación permite navegar entre páginas.
 
@@ -799,7 +801,7 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 
 - **Tipo:** Funcional · **Prioridad:** Alta · **Entrega:** Entrega 1 · **Módulo:** SPA
 - **Origen:** Enunciado, Frontend · **Objetivo(s):** OBJ-05 · **Historias:** HU-07 · **Versión:** 0.2 (11/12/2026)
-- **Descripción:** La SPA debe ofrecer un formulario para editar un producto existente, con las mismas validaciones del formulario de creación.
+- **Descripción:** La SPA debe ofrecer un formulario para editar un producto existente, con las mismas validaciones del formulario de creación. Al editar muestra la foto de la categoría elegida, si la tiene.
 - **Razón:** La prueba exige formularios de edición con validaciones (frontend).
 - **Criterio de aceptación:** El formulario carga los datos actuales del producto; con campos inválidos no envía la solicitud; con datos válidos el listado muestra los cambios.
 
@@ -1012,7 +1014,7 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 
 - **Tipo:** Funcional · **Prioridad:** Media · **Entrega:** Fase 2 · **Módulo:** SPA
 - **Origen:** Decisión del equipo · **Objetivo(s):** OBJ-05, OBJ-03 · **Historias:** HU-04 · **Versión:** 0.1 (11/12/2026)
-- **Descripción:** La SPA debe permitir lanzar una generación indicando la cantidad de productos, validada entre 1 y el máximo configurado.
+- **Descripción:** La SPA debe permitir lanzar una generación indicando la cantidad de productos, validada entre 1 y el máximo configurado. La pantalla muestra el máximo de productos por carga que informa la API.
 - **Razón:** Todo lo que hace la API se opera desde la interfaz.
 - **Criterio de aceptación:** Lanzar 100.000 muestra la nueva carga en la pantalla de cargas; una cantidad fuera de rango no se envía y muestra el error.
 
