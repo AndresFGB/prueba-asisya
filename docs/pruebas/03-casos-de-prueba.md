@@ -12,7 +12,7 @@ Las pruebas del back están en `backend/tests/`, las de la SPA en `frontend/src/
 
 | Requisito | Iteración | Veredicto |
 |---|---|---|
-| R19NF, Repositorio público y README | 1 | No cumple |
+| R19NF, Repositorio público y README | 1 | Parcial |
 | R33NF, Ejecución completamente local | 1 | No verificado |
 | R39NF, Búsqueda, ordenamiento y páginas profundas dentro de la meta | 1 | No cumple |
 
@@ -78,7 +78,7 @@ Las pruebas del back están en `backend/tests/`, las de la SPA en `frontend/src/
 | **CP-R16NF** | Flujo principal de integración | Inicio de sesión, categoría, producto y lectura | La prueba pasa en el pipeline sin depender de una base de datos instalada en la máquina. | **Cumple.** 1 caso automatizado aprobado. PostgreSQL con Testcontainers, en local (en GitHub, la ejecución 21 de GitHub Actions, push de `ab715bb`, terminó en verde). | `MainFlowTests.cs`: `Admin_logs_in_creates_a_category_and_a_product_and_reads_it_back` |
 | **CP-R17NF** | CI en verde | Actions del repositorio | La pestaña Actions del repositorio muestra la ejecución en verde para el último commit. | **Cumple.** La ejecución 21 de GitHub Actions, push de `ab715bb`, terminó en verde (6 min 2 s). | Sin prueba automatizada |
 | **CP-R18NF** | Tecnologías obligatorias | Archivos de proyecto | Los archivos de proyecto declaran un `TargetFramework` net7.0 o superior, la cadena de conexión apunta a PostgreSQL y el front es una aplicación React. | **Cumple.** `net10.0`, PostgreSQL 18.7 y React 19 (inspección). | Sin prueba automatizada |
-| **CP-R19NF** | Repositorio público y README | Acceso anónimo al repositorio; seguir el README | Una persona ajena al proyecto logra ejecutar el sistema siguiendo solo el README. | **No cumple.** El acceso anónimo responde 404: el repositorio es privado. Los comandos del README se probaron desde un clon limpio, no por una persona ajena. | Sin prueba automatizada |
+| **CP-R19NF** | Repositorio público y README | Acceso anónimo al repositorio; seguir el README | Una persona ajena al proyecto logra ejecutar el sistema siguiendo solo el README. | **Parcial.** El repositorio es público (clonado sin credenciales el 2026-12-13) y las órdenes del README funcionaron desde un clon limpio. Falta que lo ejecute una persona ajena al proyecto. | Sin prueba automatizada |
 | **CP-R20NF** | Unitarias sin Docker ni base | Referencias del proyecto de pruebas unitarias | El proyecto de pruebas unitarias se ejecuta completo sin Docker ni base de datos disponibles. | **Cumple.** 1 caso automatizado aprobado. | `LayerDependencyTests.cs`: `Unit_tests_do_not_reference_containers_nor_database_drivers` |
 | **CP-R21NF** | Imágenes en el CI | Trabajo «Imágenes Docker» | El paso de construcción de imágenes aparece en verde en la pestaña Actions. | **Cumple.** El workflow completo terminó en verde, incluido el trabajo «Imágenes Docker» (ejecución 21 de GitHub Actions, push de `ab715bb`). | Sin prueba automatizada |
 | **CP-R22NF** | Estilo de la SPA | `npm run lint` y `format:check` | `npm run lint` termina sin errores y se ejecuta en el pipeline. | **Cumple.** `npm run lint` sin advertencias; paso presente en `ci.yml`. | Sin prueba automatizada |

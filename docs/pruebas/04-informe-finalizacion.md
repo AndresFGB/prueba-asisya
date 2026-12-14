@@ -6,13 +6,13 @@ Según ISO/IEC/IEEE 29119-3. Ejecución del 2026-12-13 sobre `main` (`36f1407`);
 
 | Iteración | Requisitos | Cumplen | No cumplen | Parcial | No verificados |
 |---|---|---|---|---|---|
-| 1 | 73 | 70 | 2 | 0 | 1 |
+| 1 | 73 | 70 | 1 | 1 | 1 |
 | 2 | 69 | 69 | 0 | 0 | 0 |
-| **Total** | **142** | **139** | **2** | **0** | **1** |
+| **Total** | **142** | **139** | **1** | **1** | **1** |
 
 | Requisito | Veredicto | Motivo |
 |---|---|---|
-| R19NF | No cumple | El repositorio es privado (el acceso anónimo responde 404) |
+| R19NF | Parcial | El repositorio es público; falta que una persona ajena ejecute el sistema siguiendo el README |
 | R39NF | No cumple | La búsqueda «serv» (313 ms) y la última página (384 ms) superan los 300 ms de p95 |
 | R33NF | No verificado | No se probó sin conexión a internet |
 
@@ -92,7 +92,7 @@ Es una sola ejecución en un equipo mayor que el de referencia de S-06, comparti
 ## 4.6 Pendientes
 
 **Requisitos**
-1. Publicar el repositorio (R19NF) y pedir a otra persona que siga el README.
+1. Pedir a una persona ajena que ejecute el sistema siguiendo solo el README (R19NF).
 2. Bajar el p95 de la búsqueda y de la última página (R39NF). Candidatos: no contar el total en cada petición y paginar por clave en lugar de desplazamiento.
 3. Probar sin conexión a internet (R33NF).
 
