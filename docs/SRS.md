@@ -2,7 +2,7 @@
 
 **Proyecto:** API REST de Productos y Categorías con SPA en React  
 **Contexto:** Prueba técnica Desarrollador II — Asisya  
-**Versión del documento:** 1.3  
+**Versión del documento:** 1.5  
 **Autor:** Andrés Felipe Garzón Barreto (Ingeniero de software)  
 **Fecha de entrega:** 14 de diciembre de 2026
 
@@ -26,6 +26,7 @@
 | 1.2 | 13/12/2026 | Contrato de la concurrencia optimista: productos y categorías devuelven `version`; los PUT la exigen en el cuerpo (400 si falta) y, si está desactualizada, responden 409 con `type` `urn:catalog:stale-data`. `Cache-Control: no-cache` con token lee sin caché (R39F, R51F, ED-02). |
 | 1.3 | 13/12/2026 | Control de las cargas: contrato de listar, cancelar, reintentar y deshacer; estados Parcial, Cancelada y Deshecha; un lote fallido ya no detiene la carga; ED-05 guarda los lotes confirmados (DoneBatches) y la auditoría suma la acción Reanudar. |
 | 1.4 | 13/12/2026 | Contrato del CSV de importación y exportación: campo `file`, columnas, formato, errores por línea y tope de 100 MB (R34F, R35F). |
+| 1.5 | 13/12/2026 | Los productos generados tienen precios en pesos colombianos: de 100.000 a 99.999.999, sin centavos (antes de 1,00 a 10.000,00). |
 
 ## 1. Introducción
 
@@ -1687,7 +1688,7 @@ La respuesta es `{ items, page, pageSize, totalCount, totalPages }`, en camelCas
 
 - **Tipo:** Información · **Prioridad:** Media · **Entrega:** Entrega 1 · **Módulo:** Aplicación
 - **Origen:** Decisión del equipo · **Objetivo(s):** OBJ-03 · **Historias:** HU-04 · **Versión:** 0.5 (12/12/2026)
-- **Descripción:** Los productos aleatorios deben tener valores verosímiles: nombre coherente con su categoría (equipos para SERVIDORES, como «Servidor rack 2U 64 GB»; servicios mensuales para CLOUD, como «Máquina virtual 4 vCPU»), precio entre 1,00 y 10.000,00 con dos decimales, existencias entre 0 y 1.000, unidades en pedido entre 0 y 100, nivel de reorden entre 0 y 50 y descontinuado falso en al menos el 90 % de los casos.
+- **Descripción:** Los productos aleatorios deben tener valores verosímiles: nombre coherente con su categoría (equipos para SERVIDORES, como «Servidor rack 2U 64 GB»; servicios mensuales para CLOUD, como «Máquina virtual 4 vCPU»), precio en pesos colombianos, sin centavos, entre 100.000 y 99.999.999, existencias entre 0 y 1.000, unidades en pedido entre 0 y 100, nivel de reorden entre 0 y 50 y descontinuado falso en al menos el 90 % de los casos.
 - **Razón:** La prueba pide generar productos aleatorios (§3); los rangos los define el equipo para que los filtros y las pruebas sean significativos.
 - **Criterio de aceptación:** Una consulta de agregados sobre los 100.000 productos generados confirma que todos los valores están dentro de los rangos, y una muestra de 20 productos por categoría tiene nombres del tipo de su categoría.
 

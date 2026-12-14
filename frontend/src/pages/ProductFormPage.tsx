@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useState } from 'react';
-import { useController, useForm } from 'react-hook-form';
+import { useController, useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { listCategories, type Category } from '../api/categories';
 import { toApiError, type ApiError } from '../api/errors';
@@ -78,6 +78,10 @@ function ProductFields({ id, product, categories, onReload }: ProductFieldsProps
 
     const { field: supplier } = useController({ control, name: 'supplierId' });
 
+    // La foto es de la categoría (R11F): cambia con la elegida, antes de guardar.
+    const categoryId = useWatch({ control, name: 'categoryId' });
+    const category = categories.find((option) => String(option.categoryId) === categoryId);
+
     const submit = handleSubmit(async (input) => {
         setFailure(undefined);
         try {
@@ -125,6 +129,18 @@ function ProductFields({ id, product, categories, onReload }: ProductFieldsProps
                     ))}
                 </select>
             </Field>
+            {id && category?.picture && (
+                <figure className="sm:col-span-2">
+                    <img
+                        className="h-32 w-32 rounded-lg object-cover"
+                        src={category.picture}
+                        alt={`Foto de la categoría ${category.categoryName}`}
+                    />
+                    <figcaption className="text-sm text-slate-600">
+                        Foto de la categoría {category.categoryName}
+                    </figcaption>
+                </figure>
+            )}
             {categories.length === 0 && (
                 <p>
                     No hay categorías. <Link to="/categories">Cree una primero.</Link>

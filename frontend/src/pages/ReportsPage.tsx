@@ -6,6 +6,7 @@ import { Field } from '../components/Field';
 import { Picker } from '../components/Picker';
 import { loadSupplierOptions } from '../components/pickers';
 import { useResource } from '../components/useResource';
+import { formatMoney } from '../money';
 
 /** Reportes de ventas con sus filtros, guardados en la URL (R77F). */
 export function ReportsPage() {
@@ -111,7 +112,7 @@ export function ReportsPage() {
                 error={sales.error?.message}
                 rows={sales.data?.map((seller) => ({
                     key: seller.employeeId,
-                    cells: [seller.employeeName, seller.orderCount, seller.total.toFixed(2)],
+                    cells: [seller.employeeName, seller.orderCount, formatMoney(seller.total)],
                 }))}
             />
         </>

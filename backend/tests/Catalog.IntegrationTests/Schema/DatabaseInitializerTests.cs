@@ -15,14 +15,24 @@ namespace Catalog.IntegrationTests.Schema;
 [Collection(PostgresCollection.Name)]
 public class DatabaseInitializerTests(PostgresFixture fixture)
 {
-    [Fact]
-    public async Task Creates_schema_and_a_single_administrator_on_an_empty_database()
+    [Theory]
+    [InlineData(false, 0, 0)]
+    [InlineData(true, 3, 2)]
+    public async Task Creates_schema_one_administrator_and_sample_data_only_when_asked(
+        bool seedSampleData,
+        int customers,
+        int suppliers)
     {
         var connectionString = await CreateEmptyDatabaseAsync();
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Catalog"] = connectionString })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Catalog"] = connectionString,
+                ["Database:SeedSampleData"] = seedSampleData.ToString(),
+            })
             .Build();
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
         services.AddInfrastructure(configuration);
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
@@ -39,6 +49,8 @@ public class DatabaseInitializerTests(PostgresFixture fixture)
 
         await using var context = PostgresFixture.CreateDbContext(connectionString);
         Assert.Equal(1, await context.Users.CountAsync());
+        Assert.Equal(customers, await context.Customers.CountAsync());
+        Assert.Equal(suppliers, await context.Suppliers.CountAsync());
         Assert.Empty(await context.Database.GetPendingMigrationsAsync());
     }
 

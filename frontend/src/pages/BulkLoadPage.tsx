@@ -84,6 +84,11 @@ export function BulkLoadPage() {
                 <Field id="count" label="Cantidad de productos" error={errors.count?.message}>
                     <input id="count" inputMode="numeric" {...register('count')} />
                 </Field>
+                {list.data && (
+                    <p className="text-sm text-slate-600">
+                        Máximo por carga: {list.data.maxProducts.toLocaleString('es-CO')}.
+                    </p>
+                )}
                 {failure && (
                     <p className="error" role="alert">
                         {failure}

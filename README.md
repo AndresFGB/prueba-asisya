@@ -90,11 +90,32 @@ El primer arranque descarga las imágenes base, así que necesita internet.
    - Documentación de la API (Swagger): <http://localhost:8080/api/swagger>
    - Salud: <http://localhost:8080/api/health>
 
-La generación masiva necesita que existan las categorías `SERVIDORES` y `CLOUD`: créelas primero en la pantalla **Categorías**. Imágenes incluidas: `/img/categorias/servidores.svg` y `/img/categorias/cloud.svg`.
+El primer arranque trae el administrador y datos ficticios de empleados, transportadoras, clientes y proveedores. No trae categorías ni productos:
+
+1. En **Categorías**, crear `SERVIDORES` y `CLOUD`. Imágenes incluidas (campo **Imagen**, es una ruta, no un archivo): `/img/categorias/servidores.svg` y `/img/categorias/cloud.svg`.
+2. En **Generación masiva**, generar los productos.
+3. En **Órdenes**, crear las órdenes; los **Reportes** se calculan a partir de ellas.
 
 La contraseña de la base y la del administrador quedan fijadas en el primer arranque; cambiarlas después en `.env` no las modifica.
 
 Para detener: `docker compose down`. Los datos se conservan; `docker compose down -v` los borra.
+
+## Qué hace cada pestaña
+
+El sistema es el de un proveedor de tecnología: se administra un catálogo de servidores y servicios en la nube y se registran sus ventas.
+
+| Pestaña | Para qué sirve | Qué se puede hacer |
+|---|---|---|
+| **Productos** | El catálogo: lo que se vende | Buscar por nombre, filtrar por categoría y precio, ordenar, crear, editar, eliminar (pide motivo) y exportar a CSV |
+| **Categorías** | Los grupos de productos | Crear, editar y eliminar (solo las que no tienen productos) |
+| **Generación masiva** | Cargar muchos productos de una vez | Generar productos al azar o importar un CSV, ver el avance y cancelar, reintentar o deshacer una carga |
+| **Órdenes** | Las ventas | Registrar una venta (cliente, vendedor y productos), filtrarlas, ver el detalle, despacharla con una transportadora o cancelarla. Registrar descuenta existencias y cancelar las devuelve |
+| **Reportes** | Resumen de ventas | Productos más vendidos y ventas por vendedor, sin contar las canceladas. Vacío hasta que haya órdenes |
+| **Auditoría** | El historial de cambios | Ver quién hizo qué, cuándo y desde dónde, con el antes y el después. Solo lectura |
+| **Proveedores** | Las empresas que surten los productos | Crear, editar y buscar |
+| **Clientes** | Las empresas que compran | Crear, editar y buscar |
+
+Un recorrido para probarlo: crear las dos categorías, generar productos, registrar una orden en **Órdenes**, despacharla y mirar **Reportes** y **Auditoría**.
 
 ## Variables de entorno
 

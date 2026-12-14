@@ -79,7 +79,7 @@ await click('Guardar');
 ok('R20F inválido no envía', await page.getByText('No puede ser negativo.').isVisible());
 await page.getByLabel('Precio', { exact: true }).fill('99.5');
 await click('Guardar');
-await page.getByRole('cell', { name: '99.50', exact: true }).waitFor();
+await page.getByRole('cell', { name: '$ 100', exact: true }).waitFor();
 ok('R20F listado muestra cambios', page.url().includes('search=Rack'));
 
 await nav('Generación masiva');
@@ -165,7 +165,7 @@ await field('Cantidad de Rack e2e').fill('2');
 await click('Registrar orden');
 await page.waitForURL(/orders\/\d+$/);
 await button('Despachar').waitFor();
-ok('R75F orden registrada', await page.getByText('Total: 199.00').isVisible());
+ok('R75F orden registrada', await page.getByText('Total: $ 199').isVisible());
 ok('R76F pendiente: despachar y cancelar', await button('Cancelar').isVisible());
 await field('Transportadora').locator('option').nth(1).waitFor({ state: 'attached' });
 await field('Transportadora').selectOption({ index: 1 });

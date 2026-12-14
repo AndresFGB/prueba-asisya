@@ -31,5 +31,11 @@ public static class DatabaseInitializer
         }
 
         await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync(cancellationToken);
+
+        // Solo donde se pide (Docker Compose): las pruebas parten de tablas vacías.
+        if (configuration?.GetValue<bool>("Database:SeedSampleData") is true)
+        {
+            await SampleData.SeedAsync(context, cancellationToken);
+        }
     }
 }

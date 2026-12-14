@@ -8,6 +8,7 @@ import { Field } from '../components/Field';
 import { useResource } from '../components/useResource';
 import { saveFile } from '../products/saveFile';
 import { FILTER_NAMES, readFilters, toSearchParams, type Filters } from '../products/listParams';
+import { formatMoney } from '../money';
 
 export function ProductListPage() {
     const [params, setParams] = useSearchParams();
@@ -175,7 +176,10 @@ export function ProductListPage() {
                                         <td>{product.productId}</td>
                                         <td>{product.productName}</td>
                                         <td>{product.categoryName}</td>
-                                        <td>{product.unitPrice?.toFixed(2)}</td>
+                                        <td>
+                                            {product.unitPrice !== null &&
+                                                formatMoney(product.unitPrice)}
+                                        </td>
                                         <td>{product.unitsInStock}</td>
                                         <td>{product.discontinued ? 'Sí' : 'No'}</td>
                                         <td>

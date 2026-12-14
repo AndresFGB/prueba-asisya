@@ -30,7 +30,13 @@ function api(write: [number, unknown?] = [201, existing]) {
             return write;
         }
         if (r.url === '/categories') {
-            return [200, [{ categoryId: 2, categoryName: 'CLOUD' }]];
+            return [
+                200,
+                [
+                    { categoryId: 2, categoryName: 'CLOUD', picture: '/img/categorias/cloud.svg' },
+                    { categoryId: 5, categoryName: 'SIN FOTO', picture: null },
+                ],
+            ];
         }
         if (r.url === '/suppliers') {
             return [200, { items: [{ supplierId: 4, companyName: 'Nube Sur' }] }];
@@ -103,6 +109,18 @@ describe('ProductFormPage', () => {
             discontinued: true,
             version: 12,
         });
+    });
+
+    it('muestra la foto de la categoría elegida y la quita si no tiene', async () => {
+        api();
+        renderApp('/products/7/edit');
+
+        const photo = await screen.findByRole('img', { name: 'Foto de la categoría CLOUD' });
+        expect(photo.getAttribute('src')).toBe('/img/categorias/cloud.svg');
+
+        await userEvent.selectOptions(screen.getByLabelText('Categoría'), '5');
+
+        expect(screen.queryByRole('img')).toBeNull();
     });
 
     it('muestra el proveedor actual y permite cambiarlo', async () => {

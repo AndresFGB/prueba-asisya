@@ -109,7 +109,7 @@ El sistema SHALL devolver mediante `GET /products/bulk-loads/{id}`, con token, e
 - **THEN** responde 401
 
 ### Requirement: Valores verosímiles de los productos generados (R05I)
-Cada producto generado SHALL tener un nombre del tipo de su categoría (equipos para SERVIDORES, servicios mensuales para CLOUD) de hasta 40 caracteres, precio entre 1,00 y 10.000,00 con dos decimales, existencias entre 0 y 1.000, unidades en pedido entre 0 y 100, nivel de reorden entre 0 y 50, y descontinuado falso en al menos el 90 % de los casos.
+Cada producto generado SHALL tener un nombre del tipo de su categoría (equipos para SERVIDORES, servicios mensuales para CLOUD) de hasta 40 caracteres, precio en pesos colombianos, sin centavos, entre 100.000 y 99.999.999, existencias entre 0 y 1.000, unidades en pedido entre 0 y 100, nivel de reorden entre 0 y 50, y descontinuado falso en al menos el 90 % de los casos.
 
 #### Scenario: Agregados en rango
 - **WHEN** termina una carga

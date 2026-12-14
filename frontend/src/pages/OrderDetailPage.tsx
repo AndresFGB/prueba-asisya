@@ -5,6 +5,7 @@ import { cancelOrder, getOrder, listShippers, shipOrder, type Order } from '../a
 import { Field } from '../components/Field';
 import { useResource } from '../components/useResource';
 import { formatDate } from '../orders/orderSchema';
+import { formatMoney } from '../money';
 
 /** Detalle de una orden con las acciones que admite su estado (R76F). */
 export function OrderDetailPage() {
@@ -81,16 +82,16 @@ function OrderView({ order, reload }: { order: Order; reload: () => void }) {
                         {order.lines.map((line) => (
                             <tr key={line.productId}>
                                 <td>{line.productName}</td>
-                                <td>{line.unitPrice.toFixed(2)}</td>
+                                <td>{formatMoney(line.unitPrice)}</td>
                                 <td>{line.quantity}</td>
                                 <td>{Math.round(line.discount * 100)} %</td>
-                                <td>{line.lineTotal.toFixed(2)}</td>
+                                <td>{formatMoney(line.lineTotal)}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
-            <p className="text-lg font-semibold">Total: {order.total.toFixed(2)}</p>
+            <p className="text-lg font-semibold">Total: {formatMoney(order.total)}</p>
             {failure && (
                 <p className="error" role="alert">
                     {failure}

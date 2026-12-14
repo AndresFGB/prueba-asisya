@@ -87,7 +87,7 @@ describe('OrderFormPage', () => {
         await fill('99');
 
         expect((await screen.findByRole('alert')).textContent).toBe(title);
-        expect(screen.getByText('Total: 990.00')).toBeDefined();
+        expect(screen.getByText('Total: $ 990')).toBeDefined();
         expect(router.state.location.pathname).toBe('/orders/new');
     });
 });

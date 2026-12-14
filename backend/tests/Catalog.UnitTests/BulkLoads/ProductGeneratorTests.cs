@@ -12,7 +12,7 @@ public class ProductGeneratorTests
 
         Assert.Equal(10, product.CategoryId);
         Assert.Equal("Servidor rack 1U 32 GB", product.ProductName);
-        Assert.Equal(1.00m, product.UnitPrice);
+        Assert.Equal(100_000m, product.UnitPrice);
         Assert.Equal((short)0, product.UnitsInStock);
         Assert.Equal((short)0, product.UnitsOnOrder);
         Assert.Equal((short)0, product.ReorderLevel);
@@ -28,7 +28,7 @@ public class ProductGeneratorTests
 
         Assert.Equal(20, product.CategoryId);
         Assert.Equal("Respaldo en la nube 1000 GB", product.ProductName);
-        Assert.Equal(10_000.00m, product.UnitPrice);
+        Assert.Equal(99_999_999m, product.UnitPrice);
         Assert.Equal((short)1_000, product.UnitsInStock);
         Assert.Equal((short)100, product.UnitsOnOrder);
         Assert.Equal((short)50, product.ReorderLevel);

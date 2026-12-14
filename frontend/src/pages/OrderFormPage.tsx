@@ -9,6 +9,7 @@ import { Picker } from '../components/Picker';
 import { loadCustomerOptions, loadProductOptions } from '../components/pickers';
 import { useResource } from '../components/useResource';
 import { orderSchema, orderTotal, type OrderForm, type OrderValues } from '../orders/orderSchema';
+import { formatMoney } from '../money';
 
 /** Registrar una orden (R75F). */
 export function OrderFormPage() {
@@ -103,7 +104,7 @@ function OrderFields({ employees }: { employees: Employee[] }) {
             {fields.map((line, index) => (
                 <div key={line.id} className="grid items-end gap-3 sm:grid-cols-[1fr_8rem_auto]">
                     <span>
-                        {line.productName} — {line.unitPrice.toFixed(2)}
+                        {line.productName} — {formatMoney(line.unitPrice)}
                     </span>
                     <Field
                         id={`quantity-${line.productId}`}
@@ -125,7 +126,7 @@ function OrderFields({ employees }: { employees: Employee[] }) {
                     </button>
                 </div>
             ))}
-            <p className="text-lg font-semibold">Total: {orderTotal(lines).toFixed(2)}</p>
+            <p className="text-lg font-semibold">Total: {formatMoney(orderTotal(lines))}</p>
             {failure && (
                 <p className="error" role="alert">
                     {failure}

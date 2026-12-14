@@ -91,8 +91,8 @@ public class BulkLoadProcessingTests(PostgresFixture fixture, ITestOutputHelper 
         await WaitUntilFinishedAsync(_client, created.BulkLoadId, TimeSpan.FromSeconds(60));
 
         var stats = await ReadStatsAsync(created.BulkLoadId);
-        Assert.InRange(stats.MinPrice, 1m, 10_000m);
-        Assert.InRange(stats.MaxPrice, 1m, 10_000m);
+        Assert.InRange(stats.MinPrice, 100_000m, 99_999_999m);
+        Assert.InRange(stats.MaxPrice, 100_000m, 99_999_999m);
         Assert.Equal(0, stats.UnroundedPrices);
         Assert.InRange(stats.MinStock, (short)0, (short)1_000);
         Assert.InRange(stats.MaxStock, (short)0, (short)1_000);

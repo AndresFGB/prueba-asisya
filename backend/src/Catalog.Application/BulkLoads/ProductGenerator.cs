@@ -62,7 +62,8 @@ public sealed class ProductGenerator : IProductGenerator
                 ProductName = string.Format(CultureInfo.InvariantCulture, template.Format, values),
                 CategoryId = cloud ? categories.CloudId : categories.ServersId,
                 QuantityPerUnit = cloud ? "1 mes" : "1 unidad",
-                UnitPrice = random.Next(100, 1_000_001) / 100m,
+                // Pesos colombianos, sin centavos. El tope de la columna es 99.999.999,99.
+                UnitPrice = random.Next(100_000, 100_000_000),
                 UnitsInStock = (short)random.Next(0, 1001),
                 UnitsOnOrder = (short)random.Next(0, 101),
                 ReorderLevel = (short)random.Next(0, 51),

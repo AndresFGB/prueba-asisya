@@ -68,7 +68,7 @@ describe('OrderDetailPage', () => {
         api(status);
         renderApp('/orders/12');
 
-        expect(await screen.findByText('Total: 20.00')).toBeDefined();
+        expect(await screen.findByText('Total: $ 20')).toBeDefined();
         expect(button('Despachar')).toBeNull();
         expect(button('Cancelar')).toBeNull();
     });

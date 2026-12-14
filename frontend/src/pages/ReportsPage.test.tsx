@@ -24,11 +24,11 @@ describe('ReportsPage', () => {
         renderApp('/reports?top=20');
 
         expect(await screen.findByRole('cell', { name: 'Servidor' })).toBeDefined();
-        expect(await screen.findByRole('cell', { name: '100.00' })).toBeDefined();
+        expect(await screen.findByRole('cell', { name: /^\$\s100$/ })).toBeDefined();
         fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } });
 
         expect(await screen.findByRole('cell', { name: 'Servidor nuevo' })).toBeDefined();
-        expect(await screen.findByRole('cell', { name: '20.00' })).toBeDefined();
+        expect(await screen.findByRole('cell', { name: /^\$\s20$/ })).toBeDefined();
         const last = (url: string) => String(requests.filter((r) => r.url === url).at(-1)!.params);
         await waitFor(() => {
             expect(last('/reports/top-products')).toBe('top=20&from=2026-12-01');
