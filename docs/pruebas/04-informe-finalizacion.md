@@ -6,17 +6,14 @@ Según ISO/IEC/IEEE 29119-3. Ejecución del 2026-12-13 sobre `main` (`36f1407`);
 
 | Iteración | Requisitos | Cumplen | No cumplen | Parcial | No verificados |
 |---|---|---|---|---|---|
-| 1 | 73 | 68 | 2 | 0 | 3 |
-| 2 | 69 | 68 | 0 | 1 | 0 |
-| **Total** | **142** | **136** | **2** | **1** | **3** |
+| 1 | 73 | 70 | 2 | 0 | 1 |
+| 2 | 69 | 69 | 0 | 0 | 0 |
+| **Total** | **142** | **139** | **2** | **0** | **1** |
 
 | Requisito | Veredicto | Motivo |
 |---|---|---|
 | R19NF | No cumple | El repositorio es privado (el acceso anónimo responde 404) |
 | R39NF | No cumple | La búsqueda «serv» (313 ms) y la última página (384 ms) superan los 300 ms de p95 |
-| R41NF | Parcial | La cobertura supera el 70 % en local; no se consultó el reporte del pipeline |
-| R17NF | No verificado | No se consultó GitHub Actions |
-| R21NF | No verificado | No se consultó GitHub Actions |
 | R33NF | No verificado | No se probó sin conexión a internet |
 
 ## 4.2 Resultados
@@ -43,7 +40,7 @@ Según ISO/IEC/IEEE 29119-3. Ejecución del 2026-12-13 sobre `main` (`36f1407`);
 | Catalog.Infrastructure | — | 96,5 % (1.587 de 1.645) | Sin meta |
 | SPA | — | 91,6 % de líneas; 87,4 % de ramas | Sin meta |
 
-Sin migraciones ni código generado. La meta se mide con las unitarias, que es lo que exige el paso del CI.
+Sin migraciones ni código generado. La meta se mide con las unitarias, que es lo que exige el paso del CI. En el pipeline (ejecución 21 de GitHub Actions, push de `ab715bb`; Linux): Dominio 89,8 % (149 de 166) y Aplicación 95,2 % (1.583 de 1.663).
 
 ## 4.4 Rendimiento
 
@@ -97,14 +94,13 @@ Es una sola ejecución en un equipo mayor que el de referencia de S-06, comparti
 **Requisitos**
 1. Publicar el repositorio (R19NF) y pedir a otra persona que siga el README.
 2. Bajar el p95 de la búsqueda y de la última página (R39NF). Candidatos: no contar el total en cada petición y paginar por clave en lugar de desplazamiento.
-3. Confirmar en la pestaña Actions que el último commit está en verde, con las imágenes y la cobertura (R17NF, R21NF, R41NF).
-4. Probar sin conexión a internet (R33NF).
+3. Probar sin conexión a internet (R33NF).
 
 **Calidad de las pruebas**
-5. No hay prueba de arquitectura que impida a un controlador usar tipos del Dominio (R07NF).
-6. Las pantallas de R47F a R52F y R77F se prueban con la API simulada; el recorrido en navegador no las cubre.
-7. Las comprobaciones puntuales de R24NF, R30F, R45NF, R50F, R53F y R79F no están automatizadas en el repositorio.
+4. No hay prueba de arquitectura que impida a un controlador usar tipos del Dominio (R07NF).
+5. Las pantallas de R47F a R52F y R77F se prueban con la API simulada; el recorrido en navegador no las cubre.
+6. Las comprobaciones puntuales de R24NF, R30F, R45NF, R50F, R53F y R79F no están automatizadas en el repositorio.
 
 **Integración continua y despliegue**
-8. El CI no ejecuta el recorrido, las verificaciones del despliegue y de memoria, k6 ni gitleaks.
-9. Silenciar el aviso de `libgssapi_krb5` al arrancar.
+7. El CI no ejecuta el recorrido, las verificaciones del despliegue y de memoria, k6 ni gitleaks.
+8. Silenciar el aviso de `libgssapi_krb5` al arrancar.

@@ -38,6 +38,7 @@ No se usa el proveedor InMemory de EF Core: la integración corre contra el mism
 | Código | `main`, commit `36f1407` |
 | Equipo | Windows 11; 12 CPU lógicas; Docker 26.1.4 con 8 GB |
 | Versiones | .NET SDK 10.0.405; Node 22.22.0; PostgreSQL 18.7; k6 2.4.0; gitleaks 8.30.1 |
+| CI | GitHub Actions, ejecución 21 (push de `ab715bb`, que sobre `36f1407` solo cambia documentación): éxito; resumen de la ejecución aportado por el autor |
 | Datos de sistema y rendimiento | Clon limpio de `main` y proyectos de Compose desechables con volúmenes vacíos; los productos los genera la propia API |
 
 ## 1.4 Criterios
@@ -48,7 +49,7 @@ No se usa el proveedor InMemory de EF Core: la integración corre contra el mism
 
 **Suspensión:** si falla el arranque del sistema, se detienen las pruebas de sistema y rendimiento hasta corregirlo.
 
-**Veredictos:** «Cumple» exige que se haya comprobado todo el criterio de aceptación; «No verificado», que no se pudo observar lo que pide (por ejemplo, la pestaña Actions de un repositorio privado).
+**Veredictos:** «Cumple» exige que se haya comprobado todo el criterio de aceptación; «No verificado», que no se pudo observar lo que pide (por ejemplo, el funcionamiento sin conexión a internet).
 
 ## 1.5 Cómo reproducir
 
@@ -61,7 +62,7 @@ Las órdenes están en la sección «Pruebas» del [README](../../README.md).
 | Las pruebas de rendimiento comparten equipo con la API y la base | Se declara en el informe; una sola ejecución no se toma como capacidad de producción |
 | Varias pantallas de la SPA se prueban con la API simulada | La API se prueba aparte; el recorrido y las comprobaciones puntuales las unen en los casos principales |
 | Las pruebas de sistema no corren en el CI | Se ejecutan a mano antes de entregar; registrado como pendiente |
-| El resultado del CI en GitHub no se puede consultar sin acceso al repositorio | Los requisitos que lo piden quedan «No verificado» o «Parcial» |
+| El resultado del CI en GitHub no se puede consultar sin acceso al repositorio | Se toma del resumen de la ejecución aportado por el autor y se identifica la ejecución |
 
 ## 1.7 Entregables
 
